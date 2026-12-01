@@ -1,0 +1,4930 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="雲端 KTV" />
+  <meta name="theme-color" content="#070d1a" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>雲端 KTV 點唱系統</title>
+  <style>
+    :root {
+      --bg-deep: #070d1a;
+      --glass-bg: rgba(11, 18, 32, 0.88);
+      --glass-card: rgba(22, 34, 58, 0.94);
+      --border-cyan: rgba(56, 189, 248, 0.36);
+      --accent-cyan: #00e5ff;
+      --accent-blue: #0284c7;
+      --accent-pink: #ec4899;
+      --accent-gold: #fbbf24;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --focus-ring: 0 0 0 3px #fbbf24, 0 0 18px rgba(0, 229, 255, 0.85);
+    }
+
+    body.light-theme {
+      --bg-deep: #e2e8f0;
+      --glass-bg: rgba(248, 250, 252, 0.94);
+      --glass-card: rgba(255, 255, 255, 0.98);
+      --border-cyan: rgba(2, 132, 199, 0.36);
+      --accent-cyan: #0284c7;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    .tv-focusable {
+      outline: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .tv-focusable:focus,
+    .tv-focusable.tv-focused {
+      box-shadow: var(--focus-ring) !important;
+      border-color: var(--accent-gold) !important;
+      transform: scale(1.03);
+      z-index: 30;
+    }
+
+    .app-shell {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 1. 頂部導覽列 */
+    .top-bar {
+      height: 48px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: linear-gradient(180deg, rgba(6, 11, 22, 0.98), rgba(6, 11, 22, 0.88));
+      border-bottom: 1px solid var(--border-cyan);
+      z-index: 45;
+      flex-shrink: 0;
+      transition: transform 0.3s ease, opacity 0.25s ease;
+    }
+
+    .nav-scroll {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .nav-scroll::-webkit-scrollbar { display: none; }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-cyan);
+      background: var(--glass-card);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      background: linear-gradient(135deg, #0284c7, #00b4d8);
+      color: #fff;
+      border-color: #7dd3fc;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.45);
+    }
+
+    .nav-btn.qr-btn {
+      background: linear-gradient(135deg, #7c3aed, #ec4899);
+      color: #fff;
+      border-color: #f9a8d4;
+    }
+
+    .nav-btn.raise-btn {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      border-color: #93c5fd;
+    }
+
+    /* 2. MV 視訊舞台 */
+    .mv-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 34dvh;
+      background: #000;
+      flex-shrink: 0;
+      z-index: 10;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.panel-raised .mv-stage,
+    body.is-fullscreen .mv-stage {
+      flex: 1;
+      aspect-ratio: auto;
+      max-height: none;
+      height: 100%;
+    }
+
+    #tv-stage:fullscreen,
+    #tv-stage:-webkit-full-screen {
+      width: 100vw !important;
+      height: 100dvh !important;
+      background: #000 !important;
+    }
+
+    #yt-player,
+    #direct-video {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #000;
+      display: block;
+    }
+
+    /* 透明舞台互動遮罩：防止 YouTube iframe 吃掉滑鼠移動、單擊與雙擊全螢幕事件 */
+    .stage-shield {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    body.remote-mode .stage-shield {
+      display: none !important;
+    }
+
+    /* 左上角常駐 QR Code 小卡片（位置下移避開 YouTube 頂部標題列） */
+    .floating-qr-card {
+      position: fixed;
+      top: 118px;
+      left: 16px;
+      z-index: 28;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 8px;
+      border-radius: 12px;
+      background: rgba(9, 15, 28, 0.80);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      transition: top 0.3s ease, opacity 0.25s ease, transform 0.2s ease;
+    }
+
+    .floating-qr-card:hover {
+      transform: scale(1.04);
+      border-color: var(--accent-cyan);
+    }
+
+    body.panel-raised .floating-qr-card,
+    body.is-fullscreen .floating-qr-card {
+      top: 86px;
+    }
+
+    body.remote-mode .floating-qr-card,
+    .floating-qr-card.hidden-qr {
+      display: none !important;
+    }
+
+    .floating-qr-card img {
+      width: 78px;
+      height: 78px;
+      border-radius: 6px;
+      background: #fff;
+      padding: 3px;
+      display: block;
+    }
+
+    .floating-qr-room {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--accent-cyan);
+      line-height: 1.1;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .floating-qr-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+      line-height: 1.1;
+    }
+
+    .qr-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #fbbf24;
+      display: inline-block;
+    }
+
+    .qr-live-dot.online {
+      background: #4ade80;
+      box-shadow: 0 0 6px #4ade80;
+    }
+
+    @media (max-width: 767px) {
+      .floating-qr-card {
+        top: 96px;
+        left: 10px;
+        padding: 5px 6px;
+      }
+      body.panel-raised .floating-qr-card,
+      body.is-fullscreen .floating-qr-card {
+        top: 76px;
+      }
+      .floating-qr-card img {
+        width: 58px;
+        height: 58px;
+      }
+    }
+
+    /* 3. 點歌面板容器 */
+    .song-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--glass-bg);
+      border-top: 1px solid var(--border-cyan);
+      z-index: 35;
+      overflow: hidden;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    body.panel-raised .song-panel,
+    body.is-fullscreen .song-panel {
+      display: none;
+    }
+
+    /* 右側半透明已點歌曲側邊欄 */
+    .right-queue-drawer {
+      position: fixed;
+      top: 54px;
+      right: 10px;
+      bottom: 98px;
+      width: calc(100vw - 20px);
+      max-width: 390px;
+      background: rgba(11, 18, 32, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      border-radius: 16px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 48;
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    body.light-theme .right-queue-drawer {
+      background: rgba(248, 250, 252, 0.82);
+    }
+
+    .right-queue-drawer.open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    body.panel-raised .right-queue-drawer,
+    body.is-fullscreen .right-queue-drawer {
+      top: 16px;
+    }
+
+    body.is-fullscreen:not(.toolbar-visible) .right-queue-drawer {
+      bottom: 20px;
+    }
+
+    body.remote-mode .right-queue-drawer {
+      display: none !important;
+    }
+
+    @media (min-width: 768px) {
+      .right-queue-drawer {
+        top: 68px;
+        right: 16px;
+        bottom: 108px;
+        width: min(390px, 44vw);
+      }
+    }
+
+    /* 手機遙控器模式（掃碼點歌專屬） */
+    body.remote-mode .mv-stage,
+    body.remote-mode .bottom-bar,
+    body.remote-mode .raised-bar,
+    body.remote-mode .fs-bottom-hotzone,
+    body.remote-mode .fs-wake-pill,
+    body.remote-mode .raise-btn {
+      display: none !important;
+    }
+
+    body.remote-mode .song-panel {
+      display: flex !important;
+      position: static;
+      flex: 1;
+      max-width: none;
+      margin: 0;
+      border-radius: 0;
+      border: none;
+    }
+
+    /* 遠端手機迷你操控面板 */
+    .remote-mini-deck {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      padding: 6px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.94));
+      border: 1px solid rgba(0, 229, 255, 0.42);
+      flex-shrink: 0;
+    }
+
+    .rm-ctrl-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      height: 44px;
+      padding: 2px 3px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .rm-ctrl-btn:active {
+      transform: scale(0.96);
+    }
+
+    .rm-ctrl-btn .rm-ico {
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .rm-ctrl-btn.vocal-active {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: #7dd3fc;
+    }
+
+    .rm-ctrl-btn.vocal-mv {
+      background: linear-gradient(135deg, #db2777, #ec4899);
+      border-color: #f9a8d4;
+    }
+
+    .rm-ctrl-btn.queue-jump {
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      border-color: #c4b5fd;
+    }
+
+    .raised-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(11, 18, 32, 0.92);
+      border-top: 1px solid var(--border-cyan);
+      border-bottom: 1px solid var(--border-cyan);
+      z-index: 50;
+      flex-shrink: 0;
+    }
+
+    body.panel-raised:not(.is-fullscreen) .raised-bar {
+      display: flex;
+    }
+
+    /* 4. 底部播放控制列 */
+    .bottom-bar {
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(10, 16, 30, 0.96), rgba(5, 9, 18, 0.99));
+      border-top: 1px solid var(--border-cyan);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 60;
+      flex-shrink: 0;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+
+    .progress-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .time-text {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: center;
+    }
+
+    .seek-slider {
+      flex: 1;
+      height: 6px;
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .ctrl-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      height: 44px;
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(30, 41, 59, 0.94);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .ctrl-btn .icon {
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .ctrl-btn.active-state {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+
+    .ctrl-btn.vocal-mv-state {
+      background: linear-gradient(135deg, #db2777, #ec4899);
+      border-color: #f9a8d4;
+      color: #fff;
+    }
+
+    .ctrl-btn.return-btn {
+      background: linear-gradient(135deg, #ec4899, #e11d48);
+      border-color: #fda4af;
+      color: #fff;
+    }
+
+    @media (min-width: 768px) {
+      body:not(.remote-mode) .top-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 60px;
+        padding: 8px 20px;
+        backdrop-filter: blur(8px);
+      }
+
+      .nav-btn {
+        height: 42px;
+        padding: 0 16px;
+        font-size: 15px;
+      }
+
+      .mv-stage {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100dvh;
+        aspect-ratio: auto;
+        max-height: none;
+        z-index: 1;
+      }
+
+      body:not(.remote-mode) .song-panel {
+        position: fixed;
+        top: 68px;
+        left: 16px;
+        right: auto;
+        width: calc(50vw - 24px);
+        max-width: 620px;
+        min-width: 340px;
+        bottom: 108px;
+        margin: 0;
+        border-radius: 16px;
+        border: 1px solid var(--border-cyan);
+        background: rgba(11, 18, 32, 0.78);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        padding: 12px 14px;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+      }
+
+      body:not(.remote-mode):not(.panel-raised):not(.is-fullscreen) .floating-qr-card {
+        top: 72px;
+        left: calc(min(50vw - 8px, 636px) + 12px);
+      }
+
+      body.light-theme:not(.remote-mode) .song-panel {
+        background: rgba(248, 250, 252, 0.88);
+      }
+
+      body.panel-raised .song-panel {
+        display: flex;
+        transform: translateY(-120%);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      body.panel-raised .top-bar {
+        transform: translateY(-110%);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      body.panel-raised:not(.is-fullscreen) .raised-bar {
+        position: fixed;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 999px;
+        border: 1px solid rgba(0, 229, 255, 0.55);
+        padding: 8px 18px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+      }
+
+      .bottom-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 8px 20px 10px;
+        backdrop-filter: blur(8px);
+      }
+
+      .controls-grid {
+        grid-template-columns: repeat(12, 1fr);
+        gap: 6px;
+      }
+
+      .ctrl-btn {
+        height: 54px;
+        font-size: 13px;
+      }
+
+      .ctrl-btn .icon {
+        font-size: 18px;
+      }
+    }
+
+    body.is-fullscreen .top-bar {
+      transform: translateY(-110%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.is-fullscreen:not(.toolbar-visible) .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      transform: translateY(108%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.is-fullscreen.toolbar-visible .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .fs-bottom-hotzone {
+      display: none;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 96px;
+      z-index: 54;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    body.is-fullscreen:not(.toolbar-visible) .fs-bottom-hotzone {
+      display: block;
+    }
+
+    .fs-wake-pill {
+      display: none;
+      position: fixed;
+      left: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(11, 18, 32, 0.80);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(0, 229, 255, 0.58);
+      color: #f8fafc;
+      z-index: 55;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65);
+    }
+
+    body.is-fullscreen:not(.toolbar-visible) .fs-wake-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .wake-pill-btn,
+    .wake-pill-fs-btn {
+      border: none;
+      background: transparent;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .wake-pill-fs-btn {
+      background: rgba(2, 132, 199, 0.88);
+      border: 1px solid rgba(125, 211, 252, 0.65);
+      padding: 5px 10px;
+      font-size: 14px;
+    }
+
+    .now-playing-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--accent-pink);
+      background: rgba(236, 72, 153, 0.14);
+      flex-shrink: 0;
+    }
+
+    .np-info { min-width: 0; flex: 1; }
+
+    .np-title {
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .np-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 768px) {
+      .np-title { font-size: 18px; }
+      .np-sub { font-size: 13px; }
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .tab-pane.active { display: flex; }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border-cyan);
+      background: var(--glass-card);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .chip-scroll {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+      padding-bottom: 2px;
+    }
+
+    .chip-scroll::-webkit-scrollbar { display: none; }
+
+    .chip-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-cyan);
+      background: var(--glass-card);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .chip-btn.active {
+      background: var(--accent-cyan);
+      color: #060b16;
+    }
+
+    .action-btn {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-cyan);
+      background: var(--glass-card);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .action-btn.cyan {
+      background: linear-gradient(135deg, #0284c7, #00b4d8);
+      color: #fff;
+      border-color: #7dd3fc;
+    }
+
+    .scroll-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 2px;
+    }
+
+    .song-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--glass-card);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+    }
+
+    .song-info { min-width: 0; flex: 1; }
+
+    .song-title {
+      font-size: 14px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .song-artist {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 768px) {
+      .song-title { font-size: 17px; }
+      .song-artist { font-size: 13px; }
+    }
+
+    .song-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .mini-btn.order { background: #0284c7; border-color: #7dd3fc; }
+    .mini-btn.insert { background: #d97706; border-color: #fde68a; }
+    .mini-btn.nowplay { background: #059669; border-color: #6ee7b7; }
+    .mini-btn.raise { background: linear-gradient(135deg, #0ea5e9, #2563eb); border-color: #93c5fd; }
+    .mini-btn.fav.saved { background: #e11d48; border-color: #fda4af; }
+
+    .artist-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+      gap: 7px;
+      overflow-y: auto;
+      padding-bottom: 6px;
+    }
+
+    @media (min-width: 768px) {
+      .artist-grid {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 10px;
+      }
+    }
+
+    .artist-card {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 10px 8px;
+      border-radius: 10px;
+      background: var(--glass-card);
+      border: 1px solid var(--border-cyan);
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1.5;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .artist-card-label {
+      display: block;
+      width: 100%;
+      line-height: 1.5;
+      padding: 2px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 768px) {
+      .artist-card {
+        min-height: 54px;
+        padding: 12px 10px;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+    }
+
+    /* 隱藏 Power User 管理員控制台樣式 */
+    .admin-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    @media (min-width: 600px) {
+      .admin-kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .admin-kpi-card {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .admin-kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .admin-kpi-val {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--accent-cyan);
+      font-variant-numeric: tabular-nums;
+    }
+    .admin-kpi-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .admin-log-row {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12px;
+    }
+    .admin-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .admin-badge.fan { background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.5); }
+    .admin-badge.self { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); }
+    .admin-badge.remote { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.45); }
+    .admin-badge.host { background: rgba(14, 165, 233, 0.22); color: #7dd3fc; border: 1px solid rgba(14, 165, 233, 0.45); }
+
+    .remote-kbd {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      padding: 6px;
+      border-radius: 10px;
+      background: rgba(5, 10, 20, 0.85);
+      border: 1px solid var(--border-cyan);
+      flex-shrink: 0;
+    }
+
+    .remote-kbd.hidden { display: none; }
+
+    .kbd-key {
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: var(--glass-card);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .kbd-key.wide {
+      grid-column: span 2;
+      color: var(--accent-cyan);
+    }
+
+    .danmaku-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 25;
+    }
+
+    .danmaku-item {
+      position: absolute;
+      left: 100%;
+      white-space: nowrap;
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: rgba(9, 15, 28, 0.56);
+      border: 1.5px solid rgba(0, 229, 255, 0.55);
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 229, 255, 0.85);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 14px rgba(0, 229, 255, 0.32);
+      animation: danmaku-fly 8.8s linear forwards;
+    }
+
+    @media (min-width: 768px) {
+      .danmaku-item {
+        font-size: 38px;
+        padding: 8px 24px;
+      }
+    }
+
+    .song-dup-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      vertical-align: middle;
+      background: rgba(251, 191, 36, 0.22);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+    }
+
+    .song-dup-badge.playing {
+      background: rgba(236, 72, 153, 0.25);
+      color: #f9a8d4;
+      border-color: rgba(236, 72, 153, 0.65);
+    }
+
+    @keyframes danmaku-fly {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(-100vw - 120%)); }
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.86);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      max-height: 88dvh;
+      background: #0f172a;
+      border: 1px solid var(--accent-cyan);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      color: #f8fafc;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-cyan);
+      padding-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+
+    .setting-switch-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      cursor: pointer;
+    }
+
+    .setting-switch-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--accent-cyan);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .setting-switch-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .setting-switch-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .setting-switch-desc {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    .variant-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 600px) {
+      .variant-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .variant-preset-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(30, 41, 59, 0.94);
+      color: #f8fafc;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .variant-preset-btn .v-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+    }
+
+    .variant-preset-btn .v-desc {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #ffffff;
+      color: #0f172a;
+      align-self: center;
+    }
+
+    .toast-msg {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--accent-cyan);
+      color: #fff;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 120;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell tv-stage" id="tv-stage">
+    <div class="toast-msg" id="toast"></div>
+    <div class="danmaku-layer" id="danmaku-layer"></div>
+
+    <!-- 左上角常駐顯示 QR Code 小卡片（已下移避開 YouTube 頂部標題） -->
+    <div class="floating-qr-card" id="floating-qr-card" onclick="openQrModal()" title="點擊放大包廂 QR Code">
+      <img id="floating-qr-img" src="" alt="掃碼點歌 QR" />
+      <div class="floating-qr-room"><span class="qr-live-dot" id="floating-qr-dot"></span>房號 <span id="floating-qr-room-num">8824</span></div>
+      <div class="floating-qr-sub">📱 掃碼點歌</div>
+    </div>
+    <!-- 1. 頂部導覽列 -->
+    <header class="top-bar">
+      <div class="nav-scroll">
+        <button class="nav-btn qr-btn tv-focusable" id="nav-qr-btn" onclick="openQrModal()">📱 掃碼點歌</button>
+        <button class="nav-btn tv-focusable" data-tab="search" onclick="switchTab('search')">🔍 搜歌</button>
+        <button class="nav-btn tv-focusable" data-tab="artists" onclick="switchTab('artists')">🎤 歌星</button>
+        <button class="nav-btn tv-focusable" data-tab="charts" onclick="switchTab('charts')">🏆 排行</button>
+        <button class="nav-btn tv-focusable" data-tab="songbook" onclick="switchTab('songbook')">❤️ 歌本</button>
+        <button class="nav-btn tv-focusable active" data-tab="queue" id="nav-queue-btn" onclick="switchTab('queue')">📋 已點(0)</button>
+        <button class="nav-btn tv-focusable" onclick="openModal('modal-settings')">⚙️ 設定</button>
+        <button class="nav-btn tv-focusable" onclick="toggleTheme()">🌓 日夜</button>
+      </div>
+      <div class="nav-right">
+        <button class="nav-btn raise-btn tv-focusable" onclick="raisePanel()">🔼 收合面板</button>
+      </div>
+    </header>
+
+    <!-- 2. MV 視訊舞台 -->
+    <div class="mv-stage" id="mv-stage">
+      <div id="yt-player"></div>
+      <video id="direct-video" playsinline controlsList="nofullscreen" style="display:none;"></video>
+      <div class="stage-shield" id="stage-shield" onclick="onStageSingleTap()" ondblclick="onStageDoubleTap(event)" title="點擊呼叫控制列 ｜ 雙擊切換全螢幕"></div>
+    </div>
+
+    <!-- 面板「升起收合」後的純淨喚回列（已移除頂部突兀全螢幕與關閉浮動按鈕） -->
+    <div class="raised-bar" id="raised-bar">
+      <span id="raised-song-name" style="font-size:13px; font-weight:800; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🎤 晴天 - 周杰倫</span>
+      <div style="display:flex; gap:6px; flex-shrink:0;">
+        <button class="mini-btn raise tv-focusable" onclick="lowerPanel()">🔽 展開點歌面板</button>
+      </div>
+    </div>
+
+    <!-- 3. 點歌面板 -->
+    <main class="song-panel" id="song-panel">
+      <div class="now-playing-banner">
+        <div class="np-info">
+          <div class="np-title" id="np-title">🎤 [正在播放] 晴天 - 周杰倫</div>
+          <div class="np-sub" id="np-sub">目前模式：KTV 伴奏版 ｜ 包廂房號：----（點左上角「📱 掃碼點歌」讓手機同步點歌）</div>
+        </div>
+        <div style="display:flex; gap:5px; flex-shrink:0;" id="np-host-actions">
+          <button class="mini-btn raise tv-focusable" onclick="raisePanel()" title="手動收合點歌面板">🔼 收合面板</button>
+          <button class="mini-btn order tv-focusable" onclick="nextSong()">⏭️ 切歌</button>
+        </div>
+        <div style="display:none; gap:5px; flex-shrink:0;" id="np-remote-actions">
+          <button class="mini-btn order tv-focusable" onclick="openModal('modal-danmaku')">💬 發彈幕</button>
+        </div>
+      </div>
+
+      <!-- 手機遙控器專屬連線狀態列 -->
+      <div id="remote-conn-bar" style="display:none; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-radius:8px; background:rgba(15,23,42,0.9); border:1px solid var(--border-cyan); font-size:12px; font-weight:700; flex-shrink:0;">
+        <span id="remote-status-text" style="color:#fbbf24;">🟡 正在連線至包廂資料庫...</span>
+        <button class="mini-btn order" onclick="testRemoteConnection()">🔄 重新連線</button>
+      </div>
+
+      <!-- 手機遙控器專屬「迷你操控面板」 -->
+      <div id="remote-mini-deck" class="remote-mini-deck" style="display:none;">
+        <button class="rm-ctrl-btn" id="rm-btn-play" onclick="sendRemoteControl('togglePlay')">
+          <span class="rm-ico">⏯️</span>
+          <span>播放/暫停</span>
+        </button>
+        <button class="rm-ctrl-btn" id="rm-btn-next" onclick="sendRemoteControl('nextSong')">
+          <span class="rm-ico">⏭️</span>
+          <span>切歌</span>
+        </button>
+        <button class="rm-ctrl-btn vocal-active" id="rm-btn-vocal" onclick="sendRemoteControl('toggleVocal')">
+          <span class="rm-ico">🎤</span>
+          <span id="rm-vocal-label">人聲 狀態:伴奏</span>
+        </button>
+        <button class="rm-ctrl-btn" id="rm-btn-ver" onclick="openRemoteVersionModal()">
+          <span class="rm-ico">🔄</span>
+          <span>換版本</span>
+        </button>
+        <button class="rm-ctrl-btn queue-jump" id="rm-btn-queue" onclick="switchTab('queue')">
+          <span class="rm-ico">📋</span>
+          <span id="rm-queue-label">已點(0)</span>
+        </button>
+      </div>
+      <div id="remote-ctrl-locked-hint" style="display:none; padding:5px 10px; border-radius:8px; background:rgba(30,41,59,0.85); border:1px solid rgba(148,163,184,0.3); font-size:12px; font-weight:700; color:#94a3b8; text-align:center; flex-shrink:0;">
+        🔒 主唱台目前關閉遠端播控（仍可自由點歌、插播、查看已點與發彈幕）
+      </div>
+
+      <!-- 分頁 1：搜歌 -->
+      <section class="tab-pane" id="pane-search">
+        <div class="search-row">
+          <input type="text" id="search-input" class="search-input tv-focusable" placeholder="輸入歌名、樂團歌手或貼 YouTube 網址..." onkeydown="if(event.key==='Enter') executeSearch()" />
+          <button class="action-btn cyan tv-focusable" onclick="executeSearch()">🔍 搜尋</button>
+          <button class="action-btn tv-focusable" onclick="toggleRemoteKbd()">⌨️ 鍵盤</button>
+        </div>
+
+        <div class="chip-scroll">
+          <button class="chip-btn tv-focusable" onclick="quickSearch('美秀集團')">美秀集團</button>
+          <button class="chip-btn tv-focusable" onclick="quickSearch('八三夭')">八三夭</button>
+          <button class="chip-btn tv-focusable" onclick="quickSearch('動力火車')">動力火車</button>
+          <button class="chip-btn tv-focusable" onclick="quickSearch('五月天')">五月天</button>
+          <button class="chip-btn tv-focusable" onclick="quickSearch('江蕙')">江蕙</button>
+          <button class="chip-btn tv-focusable" onclick="quickSearch('翁立友')">翁立友</button>
+          <button class="chip-btn tv-focusable" onclick="quickSearch('告五人')">告五人</button>
+          <button class="chip-btn tv-focusable" onclick="quickSearch('周杰倫')">周杰倫</button>
+        </div>
+
+        <div class="remote-kbd hidden" id="remote-kbd"></div>
+        <div class="scroll-list" id="search-results"></div>
+      </section>
+
+      <!-- 分頁 2：歌星（華語男、華語女、台語男、台語女、樂團團體） -->
+      <section class="tab-pane" id="pane-artists">
+        <div class="chip-scroll" id="artist-cat-row">
+          <button class="chip-btn active tv-focusable" onclick="filterArtists('all', this)">全部歌星</button>
+          <button class="chip-btn tv-focusable" onclick="filterArtists('mandarin_male', this)">🎤 華語男</button>
+          <button class="chip-btn tv-focusable" onclick="filterArtists('mandarin_female', this)">🎤 華語女</button>
+          <button class="chip-btn tv-focusable" onclick="filterArtists('taiwanese_male', this)">🏮 台語男</button>
+          <button class="chip-btn tv-focusable" onclick="filterArtists('taiwanese_female', this)">🏮 台語女</button>
+          <button class="chip-btn tv-focusable" onclick="filterArtists('band', this)">🎸 樂團團體</button>
+        </div>
+        <div class="search-row" id="artist-filter-bar">
+          <input type="text" id="artist-filter-input" class="search-input tv-focusable" style="height:34px; font-size:13px;" placeholder="🔍 快速篩選歌星名字（目前共 165 位歌星與樂團）..." oninput="onArtistKeywordFilter()" />
+          <button class="mini-btn tv-focusable" style="height:34px;" onclick="clearArtistKeywordFilter()">清除</button>
+        </div>
+        <div id="artist-container" style="display:flex; flex-direction:column; flex:1; min-height:0; gap:8px;"></div>
+      </section>
+
+      <!-- 分頁 3：排行（含「線上搜更多」驚喜挖掘按鈕） -->
+      <section class="tab-pane" id="pane-charts">
+        <div class="chip-scroll" id="chart-cat-row">
+          <button class="chip-btn active tv-focusable" onclick="renderChart('hot', this)">🔥 華語熱門金曲</button>
+          <button class="chip-btn tv-focusable" onclick="renderChart('band', this)">🎸 台灣樂團必點</button>
+          <button class="chip-btn tv-focusable" onclick="renderChart('tiktok', this)">🎵 抖音爆紅神曲</button>
+          <button class="chip-btn tv-focusable" onclick="renderChart('taiwanese', this)">🏮 台語經典必唱</button>
+          <button class="chip-btn tv-focusable" onclick="renderChart('duet', this)">💑 男女對唱情歌</button>
+        </div>
+        <div class="scroll-list" id="chart-list"></div>
+      </section>
+
+      <!-- 分頁 4：歌本 -->
+      <section class="tab-pane" id="pane-songbook">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0;">
+          <span style="font-size:14px; font-weight:800; color:var(--accent-cyan);">❤️ 我的常用歌本</span>
+          <button class="action-btn cyan tv-focusable" onclick="queueAllFavorites()">➕ 全部加入已點</button>
+        </div>
+        <div class="scroll-list" id="songbook-list"></div>
+      </section>
+
+      <!-- 分頁 5：已點 -->
+      <section class="tab-pane active" id="pane-queue">
+        <div id="host-queue-toolbar" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; flex-shrink:0;">
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <label class="tv-focusable" tabindex="0" style="display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:700; cursor:pointer;" onclick="toggleChk('auto-relay-chk', event)">
+              <input type="checkbox" id="auto-relay-chk" checked style="width:16px; height:16px; accent-color:var(--accent-cyan);" onchange="saveSettings()" />
+              <span>唱完自動熱門連播</span>
+            </label>
+            <label class="tv-focusable" tabindex="0" style="display:inline-flex; align-items:center; gap:5px; font-size:13px; font-weight:700; cursor:pointer;" onclick="toggleChk('auto-raise-chk', event)">
+              <input type="checkbox" id="auto-raise-chk" style="width:16px; height:16px; accent-color:var(--accent-cyan);" onchange="saveSettings()" />
+              <span>點歌後自動升起面板</span>
+            </label>
+          </div>
+          <div style="display:flex; gap:5px;">
+            <button class="mini-btn tv-focusable" onclick="shuffleQueue()">🔀 洗牌</button>
+            <button class="mini-btn fav saved tv-focusable" onclick="clearQueue()">🗑️ 清空</button>
+          </div>
+        </div>
+        <div id="remote-queue-toolbar" style="display:none; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0;">
+          <span style="font-size:13px; font-weight:800; color:var(--accent-cyan);">📡 與電視主唱台即時同步歌單</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <input type="text" id="guest-name-input" class="search-input" style="height:30px; width:110px; font-size:12px;" placeholder="點歌暱稱" onchange="saveGuestName()" />
+          </div>
+        </div>
+        <div class="scroll-list" id="queue-list"></div>
+      </section>
+    </main>
+
+    <!-- 右側半透明「已點歌曲」側邊欄（支援 立即播 / 插歌 / 刪除） -->
+    <aside class="right-queue-drawer" id="right-queue-drawer" aria-label="已點歌曲側邊欄">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid var(--border-cyan); padding-bottom:8px; flex-shrink:0;">
+        <span id="right-drawer-title" style="font-size:15px; font-weight:900; color:var(--accent-cyan);">📋 已點歌曲 (0)</span>
+        <div style="display:flex; align-items:center; gap:5px;">
+          <button class="mini-btn tv-focusable" onclick="shuffleQueue()" title="隨機洗牌">🔀 洗牌</button>
+          <button class="mini-btn fav saved tv-focusable" onclick="clearQueue()" title="清空歌單">🗑️ 清空</button>
+          <button class="mini-btn order tv-focusable" onclick="closeRightQueueDrawer()">✕ 收起</button>
+        </div>
+      </div>
+      <div class="scroll-list" id="right-queue-list"></div>
+    </aside>
+
+    <!-- 全螢幕模式：底部透明觸控與滑鼠感應熱區 ＋ 左下角喚醒膠囊（含全螢幕切換圖示） -->
+    <div class="fs-bottom-hotzone" id="fs-bottom-hotzone" onmousemove="revealBottomBar()" onmouseenter="revealBottomBar()" onclick="revealBottomBar()" ontouchstart="revealBottomBar()"></div>
+    <div class="fs-wake-pill" id="fs-wake-pill">
+      <button class="wake-pill-btn tv-focusable" onclick="revealBottomBar()">🎛️ 呼叫控制列</button>
+      <button class="wake-pill-fs-btn tv-focusable" onclick="toggleFullscreen()" title="切換全螢幕 (F)">⛶</button>
+    </div>
+
+    <!-- 4. 底部播放控制列（滑鼠移向下方或點擊畫面平滑浮現，靜止 3.5 秒自動隱藏） -->
+    <footer class="bottom-bar" id="bottom-bar" onmousemove="revealBottomBar()" ontouchstart="revealBottomBar()">
+      <div class="progress-row">
+        <span class="time-text" id="time-current">00:00</span>
+        <input type="range" id="seek-slider" class="seek-slider tv-focusable" min="0" max="100" value="0" oninput="onSeekInput(this.value)" onchange="onSeekCommit(this.value)" />
+        <span class="time-text" id="time-total">00:00</span>
+      </div>
+
+      <div class="controls-grid">
+        <button class="ctrl-btn tv-focusable" id="btn-play" onclick="togglePlayPause()">
+          <span class="icon">⏯️</span>
+          <span>播放/暫停</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" onclick="seekRelative(-10)">
+          <span class="icon">⏪</span>
+          <span>快退10s</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" onclick="seekRelative(10)">
+          <span class="icon">⏩</span>
+          <span>快進10s</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" onclick="replaySong()">
+          <span class="icon">🔁</span>
+          <span>重唱</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" onclick="nextSong()">
+          <span class="icon">⏭️</span>
+          <span>切歌</span>
+        </button>
+        <button class="ctrl-btn active-state tv-focusable" id="btn-vocal" onclick="toggleVocalMode()">
+          <span class="icon" id="vocal-icon">🎤</span>
+          <span id="vocal-label" style="line-height:1.25;">人聲 狀態:伴奏</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" onclick="openVersionModal()">
+          <span class="icon">🔄</span>
+          <span>換版本</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" id="btn-right-queue" onclick="toggleRightQueueDrawer()">
+          <span class="icon">📋</span>
+          <span id="bar-queue-label">已點歌曲(0)</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" onclick="openModal('modal-danmaku')">
+          <span class="icon">💬</span>
+          <span>發彈幕</span>
+        </button>
+        <button class="ctrl-btn active-state tv-focusable" id="btn-panel-toggle" onclick="togglePanelRaise()">
+          <span class="icon" id="panel-toggle-icon">🔼</span>
+          <span id="panel-toggle-label">收合面板</span>
+        </button>
+        <button class="ctrl-btn tv-focusable" id="btn-fs-bar" onclick="toggleFullscreen()">
+          <span class="icon">⛶</span>
+          <span id="fs-bar-label">放大全螢幕</span>
+        </button>
+        <button class="ctrl-btn return-btn tv-focusable" onclick="handleReturn()">
+          <span class="icon">↩️</span>
+          <span>返回</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 彈窗：Firebase 跨裝置掃碼點歌 QR Code -->
+  <div class="modal-backdrop" id="modal-qr" onclick="if(event.target===this) closeAllModals()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">📱 手機掃碼同步點歌（包廂連線）</div>
+        <button class="mini-btn fav saved tv-focusable" onclick="closeAllModals()">✕ 關閉</button>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:6px; background:rgba(30,41,59,0.9); padding:10px 12px; border-radius:10px; border:1px solid rgba(56,189,248,0.3);">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span id="fb-status-badge" style="font-size:13px; font-weight:800; color:#fbbf24;">🟡 正在檢測 cktv-room 連線...</span>
+          <button class="mini-btn order tv-focusable" onclick="testHostFirebaseConnection()">🔄 測試資料庫連線</button>
+        </div>
+        <div id="fb-diag-hint" style="font-size:12px; color:#cbd5e1; line-height:1.45;">
+          自動汰舊：已入列即時清除 / 12小時過期房號自動回收
+        </div>
+      </div>
+
+      <div class="qr-box">
+        <img id="qr-img" src="" alt="掃碼點歌 QR Code" style="width:185px; height:185px; display:block;" />
+        <div style="font-size:15px; font-weight:900; color:#0f172a;">包廂房號：<span id="qr-room-label" style="color:#0284c7; font-size:20px;">8824</span></div>
+      </div>
+
+      <div class="search-row">
+        <input type="text" id="room-id-input" class="search-input tv-focusable" maxlength="10" placeholder="輸入自訂房號" />
+        <button class="action-btn cyan tv-focusable" onclick="applyCustomRoom()">切換房號</button>
+        <button class="action-btn tv-focusable" onclick="generateNewRoom()">🎲 隨機新房號</button>
+      </div>
+
+      <div class="search-row">
+        <input type="text" id="qr-share-url" class="search-input" readonly style="font-size:12px;" />
+        <button class="action-btn cyan tv-focusable" onclick="copyShareUrl()">📋 複製點歌連結</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：完整換版本（無縫保留目前播放秒數，操作完自動收合並全螢幕） -->
+  <div class="modal-backdrop" id="modal-version" onclick="if(event.target===this) closeAllModals()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="version-modal-title">🔄 切換歌曲版本（無縫保留目前秒數）</div>
+        <button class="mini-btn fav saved tv-focusable" onclick="closeAllModals()">✕ 關閉</button>
+      </div>
+
+      <div style="font-size:12px; font-weight:700; color:var(--accent-cyan);">1. 一鍵切換版本類型（自動從目前秒數無縫接軌）：</div>
+      <div class="variant-grid" id="variant-preset-grid"></div>
+
+      <div class="search-row">
+        <input type="text" id="custom-variant-input" class="search-input tv-focusable" placeholder="或自訂關鍵字（例如：降2調、女聲版、純音樂）..." onkeydown="if(event.key==='Enter') searchCustomVariant()" />
+        <button class="action-btn cyan tv-focusable" onclick="searchCustomVariant()">🔍 搜此版本</button>
+      </div>
+
+      <div style="font-size:12px; font-weight:700; color:var(--accent-gold);">2. 雲端即時搜尋到的可用片源（點擊「播放此版」從目前秒數接軌）：</div>
+      <div class="scroll-list" id="version-candidates-list" style="max-height:240px;"></div>
+    </div>
+  </div>
+
+  <!-- 彈窗：發彈幕 -->
+  <div class="modal-backdrop" id="modal-danmaku" onclick="if(event.target===this) closeAllModals()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">💬 發送歡唱彈幕 ＆ 包廂氣氛音效</div>
+        <button class="mini-btn fav saved tv-focusable" onclick="closeAllModals()">✕ 關閉</button>
+      </div>
+      <div style="font-size:12px; font-weight:700; color:var(--accent-cyan);">1. 趣味歡呼彈幕（大字體同步飄過電視畫面）：</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('666666 🔥🔥🔥')">666666 🔥🔥🔥</button>
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('簡直原唱附體 🎤✨')">簡直原唱附體 🎤✨</button>
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('這高音太神啦 🏔️👏')">這高音太神啦 🏔️👏</button>
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('掌聲催落去 👏👏👏')">掌聲催落去 👏👏👏</button>
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('飲啦飲啦 🍻😆')">飲啦飲啦 🍻😆</button>
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('這首我也要點 🙋‍♂️🎶')">這首我也要點 🙋‍♂️🎶</button>
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('唱到心坎裡了 💖')">唱到心坎裡了 💖</button>
+        <button class="chip-btn tv-focusable" onclick="sendDanmaku('安可！再來一首 🔥')">安可！再來一首 🔥</button>
+      </div>
+      <div style="font-size:12px; font-weight:700; color:var(--accent-gold);">2. 包廂氣氛音效（點擊立即熱場）：</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="action-btn tv-focusable" onclick="playKtvSfx('applause')">👏 熱烈掌聲</button>
+        <button class="action-btn tv-focusable" onclick="playKtvSfx('cheer')">🎺 歡呼喝采</button>
+        <button class="action-btn tv-focusable" onclick="playKtvSfx('drum')">🥁 綜藝咚咚鏘</button>
+      </div>
+      <div class="search-row">
+        <input type="text" id="danmaku-input" class="search-input tv-focusable" placeholder="輸入自訂彈幕..." onkeydown="if(event.key==='Enter') sendCustomDanmaku()" />
+        <button class="action-btn cyan tv-focusable" onclick="sendCustomDanmaku()">發送</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：設定（精簡俐落＋四大實用開關） -->
+  <div class="modal-backdrop" id="modal-settings" onclick="if(event.target===this) closeAllModals()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">⚙️ 播放引擎與包廂互動設定</div>
+        <button class="mini-btn fav saved tv-focusable" onclick="closeAllModals()">✕ 關閉</button>
+      </div>
+
+      <label class="setting-switch-row tv-focusable" tabindex="0" onclick="toggleChk('chk-floating-qr', event)">
+        <input type="checkbox" id="chk-floating-qr" checked onchange="onSettingSwitchChange()" />
+        <div class="setting-switch-text">
+          <span class="setting-switch-title">📱 常駐顯示 QR Code</span>
+          <span class="setting-switch-desc">在左上角顯示「掃碼點歌」小卡片（已微調下移避開影片標題列）</span>
+        </div>
+      </label>
+
+      <label class="setting-switch-row tv-focusable" tabindex="0" onclick="toggleChk('chk-auto-play-order', event)">
+        <input type="checkbox" id="chk-auto-play-order" checked onchange="onSettingSwitchChange()" />
+        <div class="setting-switch-text">
+          <span class="setting-switch-title">▶️ 點歌後自動播放</span>
+          <span class="setting-switch-desc">點歌時若處於待機或暫停狀態，立即自動開始播放無需手動啟動</span>
+        </div>
+      </label>
+
+      <label class="setting-switch-row tv-focusable" tabindex="0" onclick="toggleChk('chk-auto-collapse', event)">
+        <input type="checkbox" id="chk-auto-collapse" checked onchange="onSettingSwitchChange()" />
+        <div class="setting-switch-text">
+          <span class="setting-switch-title">⏱️ 閒置 15 秒自動進入全螢幕</span>
+          <span class="setting-switch-desc">左側主點歌台或右側已點歌曲列表若超過 15 秒未觸及操作，自動收合所有面板並進入全螢幕演唱模式</span>
+        </div>
+      </label>
+
+      <label class="setting-switch-row tv-focusable" tabindex="0" onclick="toggleChk('chk-allow-remote-ctrl', event)">
+        <input type="checkbox" id="chk-allow-remote-ctrl" checked onchange="onSettingSwitchChange()" />
+        <div class="setting-switch-text">
+          <span class="setting-switch-title">🎮 允許遠端控制</span>
+          <span class="setting-switch-desc">讓 QR Code 掃碼進點歌畫面的手機，除了點歌與彈幕外也能操作播放/暫停、切歌、人聲、換版本與立即播</span>
+        </div>
+      </label>
+
+      <label style="font-size:14px; font-weight:700; color:var(--accent-cyan); margin-top:2px;">播放模式選擇：</label>
+      <select id="setting-engine" class="search-input tv-focusable" onchange="saveSettings()">
+        <option value="youtube">YouTube 無追蹤嵌入（最穩定、全螢幕右下角略過廣告無遮擋）</option>
+        <option value="piped">Piped 無廣告串流模式（嘗試抓取純淨無廣告串流，忙碌時自動切回 YouTube）</option>
+      </select>
+
+      <label style="font-size:14px; font-weight:700; color:var(--accent-cyan);">選填：YouTube Data API v3 金鑰（加快全網搜歌與換版本）：</label>
+      <input type="text" id="setting-yt-apikey" class="search-input tv-focusable" placeholder="留空則自動使用內建曲庫 + 公共無金鑰搜尋節點" onchange="saveSettings()" />
+
+      <div id="secret-count-trigger" onclick="handleSecretCountTap()" style="margin-top:4px; padding:8px 10px; border-radius:8px; border-top:1px solid rgba(148,163,184,0.18); display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b; cursor:pointer; user-select:none;">
+        <span>Cloud KTV v2.6.0</span>
+        <span>Count: <strong id="settings-usage-count" style="color:#94a3b8; font-variant-numeric:tabular-nums;">--</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隱藏管理員入口：Power User 數據分析與熱門度洞察控制台（需在設定連點 Count 7 次進入） -->
+  <div class="modal-backdrop" id="modal-admin" onclick="if(event.target===this) closeAllModals()">
+    <div class="modal-card" style="max-width:780px; border-color:#fbbf24;">
+      <div class="modal-header">
+        <div class="modal-title" style="color:#fbbf24;">🛡️ Power User 管理員數據洞察中心</div>
+        <div style="display:flex; gap:6px;">
+          <button class="mini-btn order tv-focusable" onclick="refreshAdminAnalytics()">🔄 刷新</button>
+          <button class="mini-btn fav saved tv-focusable" onclick="closeAllModals()">✕ 關閉</button>
+        </div>
+      </div>
+
+      <!-- 開發者本機 IP 過濾器 -->
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 12px; border-radius:10px; background:rgba(30,41,59,0.92); border:1px solid rgba(251,191,36,0.35); font-size:12px;">
+        <div style="display:flex; flex-direction:column; gap:2px;">
+          <span>🌐 目前偵測本機 IP：<strong id="admin-my-ip" style="color:var(--accent-cyan);">偵測中...</strong></span>
+          <label style="display:inline-flex; align-items:center; gap:5px; color:#cbd5e1; cursor:pointer; margin-top:2px;">
+            <input type="checkbox" id="admin-exclude-self-chk" checked onchange="renderAdminDashboard()" style="accent-color:#fbbf24;" />
+            <span>過濾已標記的開發者測試 IP（只看真實外部熱度）</span>
+          </label>
+        </div>
+        <button class="mini-btn insert tv-focusable" id="admin-toggle-my-ip-btn" onclick="toggleExcludeCurrentIp()">🚫 排除此本機 IP</button>
+      </div>
+
+      <!-- 4 大核心熱門度與回訪忠誠度指標 -->
+      <div class="admin-kpi-grid">
+        <div class="admin-kpi-card">
+          <span class="admin-kpi-label">📊 總啟動次數 (Count)</span>
+          <span class="admin-kpi-val" id="kpi-total-count">0</span>
+          <span class="admin-kpi-sub" id="kpi-total-sub">含全部端點紀錄</span>
+        </div>
+        <div class="admin-kpi-card">
+          <span class="admin-kpi-label">🌍 獨立訪客 IP 數</span>
+          <span class="admin-kpi-val" id="kpi-unique-ips" style="color:#38bdf8;">0</span>
+          <span class="admin-kpi-sub" id="kpi-unique-devs">獨立裝置：0 台</span>
+        </div>
+        <div class="admin-kpi-card">
+          <span class="admin-kpi-label">⭐ 鐵粉回訪忠誠度</span>
+          <span class="admin-kpi-val" id="kpi-loyalty-rate" style="color:#fbbf24;">0%</span>
+          <span class="admin-kpi-sub" id="kpi-loyalty-sub">回訪 ≥2 次：0 位</span>
+        </div>
+        <div class="admin-kpi-card">
+          <span class="admin-kpi-label">🎤 累計點唱總曲數</span>
+          <span class="admin-kpi-val" id="kpi-song-plays" style="color:#4ade80;">0</span>
+          <span class="admin-kpi-sub" id="kpi-today-count">今日啟動：0 次</span>
+        </div>
+      </div>
+
+      <!-- Power User 分頁切換 -->
+      <div class="chip-scroll" id="admin-tab-row">
+        <button class="chip-btn active tv-focusable" onclick="switchAdminSubTab('logs', this)">📅 逐筆使用紀錄</button>
+        <button class="chip-btn tv-focusable" onclick="switchAdminSubTab('ips', this)">🌐 IP 來源與鐵粉分析</button>
+        <button class="chip-btn tv-focusable" onclick="switchAdminSubTab('songs', this)">🔥 熱門點唱排行</button>
+        <button class="chip-btn tv-focusable" onclick="switchAdminSubTab('tools', this)">🛠️ Power User 工具</button>
+      </div>
+
+      <!-- 子分頁 1：逐筆使用明細 -->
+      <div id="admin-pane-logs" class="scroll-list" style="max-height:290px;"></div>
+
+      <!-- 子分頁 2：IP 來源與鐵粉分析 -->
+      <div id="admin-pane-ips" class="scroll-list" style="display:none; max-height:290px;"></div>
+
+      <!-- 子分頁 3：熱門點唱排行 -->
+      <div id="admin-pane-songs" class="scroll-list" style="display:none; max-height:290px;"></div>
+
+      <!-- 子分頁 4：Power User 工具箱 -->
+      <div id="admin-pane-tools" style="display:none; flex-direction:column; gap:8px; padding:6px 0;">
+        <div style="padding:10px 12px; border-radius:10px; background:rgba(30,41,59,0.85); border:1px solid rgba(56,189,248,0.28); font-size:12px; color:#cbd5e1; line-height:1.5;">
+          💡 <b>Power User 洞察說明：</b>系統每次開啟會靜默記錄精準日期時間（幾月幾號幾點幾分）、公網 IP、城市/電信商、裝置平台（Android TV / APK / iOS / 網頁）與端點角色，並自動計算同一 IP/裝置的回訪頻率，幫你精準判斷外部受眾的真實黏著度。
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="action-btn cyan tv-focusable" onclick="exportAdminCsv()">📤 匯出完整使用紀錄 CSV</button>
+          <button class="action-btn tv-focusable" style="border-color:#fda4af; color:#fda4af;" onclick="purgeExcludedIpLogs()">🧹 清除已排除 IP 的測試紀錄</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div><!-- /#tv-stage -->
+
+  <!-- =========================================================================
+       Firebase Realtime Database v10.8.0 獨立專案 cktv-room 連線模組（含 REST 備援與遠端控制指令通道）
+       ========================================================================= -->
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import {
+      getDatabase,
+      ref,
+      push,
+      set,
+      get,
+      remove,
+      onChildAdded,
+      onValue,
+      off,
+      query,
+      limitToLast
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const baseFirebaseConfig = {
+      apiKey: "AIzaSyCrYhglKoVbeKKdA2cmXnOe5DsyJb2cBiU",
+      authDomain: "cktv-room.firebaseapp.com",
+      projectId: "cktv-room",
+      storageBucket: "cktv-room.firebasestorage.app",
+      messagingSenderId: "83875435265",
+      appId: "1:83875435265:web:9485e10dc753bb03c38100",
+      measurementId: "G-1B9V286062"
+    };
+
+    const DB_CANDIDATES = [
+      "https://cktv-room-default-rtdb.asia-southeast1.firebasedatabase.app",
+      "https://cktv-room-default-rtdb.firebaseio.com"
+    ];
+
+    let fbApp = null;
+    let db = null;
+    let currentDbUrl = "";
+    let isDbConnected = false;
+    let activeRefs = [];
+    const processedKeys = new Set();
+    const processedCmdKeys = new Set();
+    let lastDanmakuId = "";
+
+    const MAX_ROOMS = 15;
+    const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
+    const MAX_PENDING_REQUESTS = 30;
+
+    window.getCurrentFbDbUrl = () => currentDbUrl || DB_CANDIDATES[0];
+
+    function normalizeDbUrl(raw) {
+      return (raw || "").trim().replace(/\/+$/, "");
+    }
+
+    function updateFbBadge(text, color, hintText) {
+      const badge = document.getElementById("fb-status-badge");
+      if (badge) {
+        badge.textContent = text;
+        badge.style.color = color;
+      }
+      if (hintText) {
+        const hint = document.getElementById("fb-diag-hint");
+        if (hint) hint.innerHTML = hintText;
+      }
+      const remSt = document.getElementById("remote-status-text");
+      if (remSt) {
+        remSt.textContent = text;
+        remSt.style.color = color;
+      }
+      const qrDot = document.getElementById("floating-qr-dot");
+      if (qrDot) {
+        qrDot.classList.toggle("online", isDbConnected);
+      }
+    }
+
+    function detachAllListeners() {
+      for (const r of activeRefs) {
+        try { off(r); } catch (e) {}
+      }
+      activeRefs = [];
+    }
+
+    async function probeRestConnectivity(dbUrl, rid) {
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 4500);
+        const res = await fetch(`${dbUrl}/ktv_rooms/${encodeURIComponent(rid)}/state.json`, { signal: ctrl.signal });
+        clearTimeout(t);
+        if (res.status === 200) return { ok: true };
+        if (res.status === 401 || res.status === 403) return { ok: false, reason: "PERMISSION_DENIED" };
+        if (res.status === 404) return { ok: false, reason: "DB_NOT_FOUND" };
+        return { ok: false, reason: `HTTP_${res.status}` };
+      } catch (e) {
+        return { ok: false, reason: "NETWORK_OR_DB_MISSING" };
+      }
+    }
+
+    async function initFirebaseWithUrl(url) {
+      detachAllListeners();
+      isDbConnected = false;
+      if (fbApp) {
+        try { await deleteApp(fbApp); } catch (e) {}
+      }
+      currentDbUrl = normalizeDbUrl(url) || DB_CANDIDATES[0];
+
+      fbApp = initializeApp({ ...baseFirebaseConfig, databaseURL: currentDbUrl }, "cktv_" + Date.now());
+      db = getDatabase(fbApp);
+
+      const connRef = ref(db, ".info/connected");
+      let probeTimer = setTimeout(async () => {
+        if (isDbConnected) return;
+        const alt = DB_CANDIDATES.find(u => u !== currentDbUrl);
+        if (alt && !window._fbTriedFallback) {
+          window._fbTriedFallback = true;
+          await initFirebaseWithUrl(alt);
+          if (window.initRoomSyncAfterModule) window.initRoomSyncAfterModule();
+          return;
+        }
+        const rid = window.getCurrentRoomId ? window.getCurrentRoomId() : "test";
+        const diag = await probeRestConnectivity(currentDbUrl, rid);
+        if (diag.ok) {
+          isDbConnected = true;
+          updateFbBadge(
+            `🟢 已連線包廂 ${rid}（HTTP 同步就緒）`,
+            "#4ade80",
+            "自動汰舊：已入列即時清除 / 12小時過期房號自動回收"
+          );
+        } else if (diag.reason === "PERMISSION_DENIED") {
+          updateFbBadge(
+            "🔴 資料庫規則未開放（Permission Denied）",
+            "#f87171",
+            "請開啟 Firebase Console → <b>cktv-room</b> → <b>Realtime Database → 規則</b>，確認 <code>ktv_rooms</code> 的 <code>.read</code> 與 <code>.write</code> 皆為 <code>true</code>。"
+          );
+        } else {
+          updateFbBadge(
+            "🔴 尚未連上 Realtime Database（請確認網路或資料庫狀態）",
+            "#f87171",
+            "請確認網路連線正常，且 Firebase 專案 <b>cktv-room</b> 已建立 Realtime Database。"
+          );
+        }
+      }, 4000);
+
+      onValue(connRef, (snap) => {
+        if (snap.val() === true) {
+          clearTimeout(probeTimer);
+          isDbConnected = true;
+          const rid = window.getCurrentRoomId ? window.getCurrentRoomId() : "";
+          updateFbBadge(
+            `🟢 已連線包廂 ${rid}`,
+            "#4ade80",
+            "自動汰舊：已入列即時清除 / 12小時過期房號自動回收"
+          );
+        }
+      });
+      activeRefs.push(connRef);
+    }
+
+    window.reconnectFirebaseDb = async function (overrideUrl) {
+      window._fbTriedFallback = false;
+      const targetUrl = normalizeDbUrl(overrideUrl) || currentDbUrl || DB_CANDIDATES[0];
+      await initFirebaseWithUrl(targetUrl);
+      if (window.initRoomSyncAfterModule) window.initRoomSyncAfterModule();
+    };
+
+    window.testHostFirebaseConnection = async function () {
+      const rid = window.getCurrentRoomId ? window.getCurrentRoomId() : "8824";
+      updateFbBadge(`🟡 正在測試包廂 ${rid} 連線...`, "#fbbf24");
+      const diag = await probeRestConnectivity(currentDbUrl, rid);
+      if (diag.ok) {
+        isDbConnected = true;
+        updateFbBadge(
+          `🟢 連線成功！包廂 ${rid} 可正常接收手機點歌與遠端控制`,
+          "#4ade80",
+          "自動汰舊：已入列即時清除 / 12小時過期房號自動回收"
+        );
+      } else if (diag.reason === "PERMISSION_DENIED") {
+        updateFbBadge(
+          "🔴 連線被拒絕（規則尚未發布為 true）",
+          "#f87171",
+          "請至 Firebase Console → <b>cktv-room</b> → <b>Realtime Database → 規則</b> 發布 <code>ktv_rooms</code> 讀寫權限。"
+        );
+      } else {
+        updateFbBadge(
+          `🔴 找不到資料庫 (${diag.reason})`,
+          "#f87171",
+          "請確認網路連線正常並已建立 <b>cktv-room</b> Realtime Database。"
+        );
+      }
+    };
+
+    async function pruneExpiredRooms() {
+      if (!db) return;
+      try {
+        const roomsSnap = await get(ref(db, "ktv_rooms"));
+        if (!roomsSnap.exists()) return;
+        const now = Date.now();
+        const activeList = [];
+
+        roomsSnap.forEach((child) => {
+          const rid = child.key;
+          const val = child.val() || {};
+          const updatedAt = (val.state && val.state.updatedAt) ? Number(val.state.updatedAt) : 0;
+          if (updatedAt > 0 && (now - updatedAt > ROOM_TTL_MS)) {
+            remove(ref(db, `ktv_rooms/${rid}`)).catch(() => {});
+          } else {
+            activeList.push({ rid, updatedAt });
+          }
+        });
+
+        if (activeList.length > MAX_ROOMS) {
+          activeList.sort((a, b) => a.updatedAt - b.updatedAt);
+          const excess = activeList.slice(0, activeList.length - MAX_ROOMS);
+          for (const item of excess) {
+            remove(ref(db, `ktv_rooms/${item.rid}`)).catch(() => {});
+          }
+        }
+      } catch (e) {}
+    }
+
+    window.fbBindHostRoom = function (roomId) {
+      if (!db) return;
+      detachAllListeners();
+      if (isDbConnected) {
+        updateFbBadge(`🟢 已連線包廂 ${roomId}`, "#4ade80");
+      } else {
+        updateFbBadge(`🟡 正在綁定包廂 ${roomId}...`, "#fbbf24");
+      }
+
+      const minValidTs = Number(localStorage.getItem(`ktv_last_ts_${roomId}`) || (Date.now() - 60000));
+      const minCmdTs = Date.now() - 15000;
+      const reqRef = query(ref(db, `ktv_rooms/${roomId}/requests`), limitToLast(MAX_PENDING_REQUESTS));
+      const cmdRef = query(ref(db, `ktv_rooms/${roomId}/commands`), limitToLast(20));
+      const dmRef = ref(db, `ktv_rooms/${roomId}/danmaku`);
+
+      onChildAdded(reqRef, (snap) => {
+        const key = snap.key;
+        const data = snap.val();
+        if (!data || !key) return;
+
+        isDbConnected = true;
+        updateFbBadge(`🟢 已連線包廂 ${roomId}`, "#4ade80");
+
+        if (processedKeys.has(key) || (data.timestamp && Number(data.timestamp) < minValidTs)) {
+          remove(ref(db, `ktv_rooms/${roomId}/requests/${key}`)).catch(() => {});
+          return;
+        }
+
+        processedKeys.add(key);
+        const ts = Number(data.timestamp) || Date.now();
+        localStorage.setItem(`ktv_last_ts_${roomId}`, String(ts));
+
+        remove(ref(db, `ktv_rooms/${roomId}/requests/${key}`)).catch(() => {});
+
+        if (window.onRemoteSongReceived) {
+          window.onRemoteSongReceived(data);
+        }
+      }, (err) => {
+        updateFbBadge(
+          `🔴 連線受阻：${err.message}`,
+          "#f87171",
+          "請確認 <b>cktv-room</b> 的 Realtime Database 規則已發布 <code>ktv_rooms</code> 讀寫權限。"
+        );
+      });
+
+      onChildAdded(cmdRef, (snap) => {
+        const key = snap.key;
+        const data = snap.val();
+        if (!data || !key) return;
+
+        if (processedCmdKeys.has(key) || (data.timestamp && Number(data.timestamp) < minCmdTs)) {
+          remove(ref(db, `ktv_rooms/${roomId}/commands/${key}`)).catch(() => {});
+          return;
+        }
+
+        processedCmdKeys.add(key);
+        remove(ref(db, `ktv_rooms/${roomId}/commands/${key}`)).catch(() => {});
+
+        if (window.onRemoteCommandReceived) {
+          window.onRemoteCommandReceived(data);
+        }
+      });
+
+      onValue(dmRef, (snap) => {
+        const dm = snap.val();
+        if (!dm || !dm.id || dm.id === lastDanmakuId) return;
+        lastDanmakuId = dm.id;
+        if (Date.now() - Number(dm.timestamp || 0) < 30000 && window.spawnDanmakuLocal) {
+          window.spawnDanmakuLocal(dm.text);
+        }
+      });
+
+      activeRefs.push(reqRef, cmdRef, dmRef);
+      pruneExpiredRooms();
+    };
+
+    window.fbSyncHostState = function (roomId, stateObj) {
+      if (!db || !roomId) return;
+      set(ref(db, `ktv_rooms/${roomId}/state`), {
+        ...stateObj,
+        updatedAt: Date.now()
+      }).then(() => {
+        isDbConnected = true;
+        updateFbBadge(`🟢 已連線包廂 ${roomId}`, "#4ade80");
+      }).catch(() => {});
+    };
+
+    window.fbBindGuestRoom = function (roomId) {
+      if (!db) return;
+      detachAllListeners();
+      updateFbBadge(`🟡 正在連線至包廂 ${roomId}...`, "#fbbf24");
+      const stateRef = ref(db, `ktv_rooms/${roomId}/state`);
+      onValue(stateRef, (snap) => {
+        isDbConnected = true;
+        updateFbBadge(`🟢 已連上包廂 ${roomId}`, "#4ade80");
+        const st = snap.val();
+        if (window.onHostStateUpdated) {
+          window.onHostStateUpdated(st);
+        }
+      }, (err) => {
+        updateFbBadge(`🔴 無法連線包廂：${err.message}`, "#f87171");
+      });
+      activeRefs.push(stateRef);
+    };
+
+    async function pushWithRestFallback(path, payload) {
+      try {
+        if (db) {
+          const listRef = ref(db, path);
+          const pushPromise = push(listRef, payload);
+          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("TIMEOUT")), 4000));
+          await Promise.race([pushPromise, timeoutPromise]);
+          return true;
+        }
+      } catch (sdkErr) {
+        const res = await fetch(`${currentDbUrl}/${path}.json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) return true;
+        throw new Error(`HTTP_${res.status}`);
+      }
+      return false;
+    }
+
+    window.fbSendSongRequest = async function (roomId, songPayload) {
+      return await pushWithRestFallback(`ktv_rooms/${roomId}/requests`, {
+        ...songPayload,
+        timestamp: Date.now()
+      });
+    };
+
+    window.fbSendRemoteCommand = async function (roomId, cmdPayload) {
+      return await pushWithRestFallback(`ktv_rooms/${roomId}/commands`, {
+        ...cmdPayload,
+        timestamp: Date.now()
+      });
+    };
+
+    window.fbSendDanmaku = function (roomId, text) {
+      if (!roomId || !text) return;
+      const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      lastDanmakuId = id;
+      const payload = { id, text, timestamp: Date.now() };
+      if (db) {
+        set(ref(db, `ktv_rooms/${roomId}/danmaku`), payload).catch(() => {
+          fetch(`${currentDbUrl}/ktv_rooms/${encodeURIComponent(roomId)}/danmaku.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).catch(() => {});
+        });
+      }
+    };
+
+    window.fbRecordUsageEvent = async function (logEntry) {
+      try {
+        const baseUrl = window.getCurrentFbDbUrl ? window.getCurrentFbDbUrl() : DB_CANDIDATES[0];
+        if (db) {
+          await push(ref(db, "cktv_analytics/logs"), logEntry);
+          // 保留最近 300 筆避免無限膨脹
+          const oldSnap = await get(query(ref(db, "cktv_analytics/logs"), limitToLast(350)));
+          if (oldSnap.exists()) {
+            const keys = [];
+            oldSnap.forEach(c => keys.push(c.key));
+            if (keys.length > 300) {
+              const delKeys = keys.slice(0, keys.length - 300);
+              for (const k of delKeys) {
+                remove(ref(db, `cktv_analytics/logs/${k}`)).catch(() => {});
+              }
+            }
+          }
+          return true;
+        }
+        await fetch(`${baseUrl}/cktv_analytics/logs.json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(logEntry)
+        });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    };
+
+    window.fbIncrementSongStat = async function (songKey, title, artist) {
+      try {
+        const baseUrl = window.getCurrentFbDbUrl ? window.getCurrentFbDbUrl() : DB_CANDIDATES[0];
+        const safeKey = songKey.replace(/[.#$\[\]\/]/g, "_").slice(0, 80);
+        if (db) {
+          const sRef = ref(db, `cktv_analytics/songStats/${safeKey}`);
+          const snap = await get(sRef);
+          const prev = snap.exists() ? (snap.val() || {}) : {};
+          await set(sRef, {
+            title: title || prev.title || safeKey,
+            artist: artist || prev.artist || "",
+            count: (Number(prev.count) || 0) + 1,
+            lastPlayed: Date.now()
+          });
+          return;
+        }
+        const res = await fetch(`${baseUrl}/cktv_analytics/songStats/${encodeURIComponent(safeKey)}.json`);
+        const prev = res.ok ? (await res.json() || {}) : {};
+        await fetch(`${baseUrl}/cktv_analytics/songStats/${encodeURIComponent(safeKey)}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: title || prev.title || safeKey,
+            artist: artist || prev.artist || "",
+            count: (Number(prev.count) || 0) + 1,
+            lastPlayed: Date.now()
+          })
+        });
+      } catch (e) {}
+    };
+
+    window.fbFetchAnalyticsData = async function () {
+      const baseUrl = window.getCurrentFbDbUrl ? window.getCurrentFbDbUrl() : DB_CANDIDATES[0];
+      try {
+        if (db) {
+          const snap = await get(ref(db, "cktv_analytics"));
+          return snap.exists() ? (snap.val() || {}) : {};
+        }
+        const res = await fetch(`${baseUrl}/cktv_analytics.json`);
+        if (res.ok) return (await res.json()) || {};
+      } catch (e) {}
+      return null;
+    };
+
+    window.fbDeleteLogsByIps = async function (excludedIpSet) {
+      if (!excludedIpSet || excludedIpSet.size === 0) return 0;
+      let deleted = 0;
+      try {
+        if (db) {
+          const snap = await get(ref(db, "cktv_analytics/logs"));
+          if (snap.exists()) {
+            const promises = [];
+            snap.forEach(c => {
+              const v = c.val() || {};
+              if (v.ip && excludedIpSet.has(v.ip)) {
+                deleted++;
+                promises.push(remove(ref(db, `cktv_analytics/logs/${c.key}`)).catch(() => {}));
+              }
+            });
+            await Promise.all(promises);
+          }
+        }
+      } catch (e) {}
+      return deleted;
+    };
+
+    const urlDbOverride = new URLSearchParams(window.location.search).get("db");
+    const startUrl = urlDbOverride || DB_CANDIDATES[0];
+    await initFirebaseWithUrl(startUrl);
+    window.fbModuleReady = true;
+    if (window.initRoomSyncAfterModule) {
+      window.initRoomSyncAfterModule();
+    }
+    if (window.recordAppLaunchTelemetry) {
+      window.recordAppLaunchTelemetry();
+    }
+  </script>
+
+  <script>
+    /* =========================================================================
+       1. 精選曲庫與主流歌星分類（華語男、華語女、台語男、台語女、樂團團體）
+       ========================================================================= */
+    const SONG_CATALOG = [
+      // 🔥 華語熱門金曲
+      { id: "s01", title: "晴天", artist: "周杰倫", cat: "hot", ktvId: "", mvId: "", searchKey: "周杰倫 晴天 KTV 伴奏" },
+      { id: "s02", title: "告白氣球", artist: "周杰倫", cat: "hot", ktvId: "", mvId: "", searchKey: "周杰倫 告白氣球 KTV 伴奏" },
+      { id: "s03", title: "七里香", artist: "周杰倫", cat: "hot", ktvId: "", mvId: "", searchKey: "周杰倫 七里香 KTV 伴奏" },
+      { id: "s24", title: "修煉愛情", artist: "林俊傑", cat: "hot", ktvId: "", mvId: "", searchKey: "林俊傑 修煉愛情 KTV 伴奏" },
+      { id: "s25", title: "十年", artist: "陳奕迅", cat: "hot", ktvId: "", mvId: "", searchKey: "陳奕迅 十年 KTV 伴奏" },
+      { id: "s26", title: "光年之外", artist: "鄧紫棋", cat: "hot", ktvId: "", mvId: "", searchKey: "鄧紫棋 光年之外 KTV 伴奏" },
+      { id: "s27", title: "小幸運", artist: "田馥甄", cat: "hot", ktvId: "", mvId: "", searchKey: "田馥甄 小幸運 KTV 伴奏" },
+      { id: "s33", title: "癡心絕對", artist: "李聖傑", cat: "hot", ktvId: "", mvId: "", searchKey: "李聖傑 癡心絕對 KTV 伴奏" },
+      { id: "s34", title: "如果可以", artist: "韋禮安", cat: "hot", ktvId: "", mvId: "", searchKey: "韋禮安 如果可以 KTV 伴奏" },
+      { id: "s35", title: "以後別做朋友", artist: "周興哲", cat: "hot", ktvId: "", mvId: "", searchKey: "周興哲 以後別做朋友 KTV 伴奏" },
+
+      // 🎸 台灣樂團必點
+      { id: "s04", title: "捲菸", artist: "美秀集團", cat: "band", ktvId: "", mvId: "", searchKey: "美秀集團 捲菸 KTV 伴奏" },
+      { id: "s05", title: "電火王", artist: "美秀集團", cat: "band", ktvId: "", mvId: "", searchKey: "美秀集團 電火王 KTV 伴奏" },
+      { id: "s06", title: "我要你愛", artist: "美秀集團", cat: "band", ktvId: "", mvId: "", searchKey: "美秀集團 我要你愛 KTV 伴奏" },
+      { id: "s07", title: "想見你想見你想見你", artist: "八三夭", cat: "band", ktvId: "", mvId: "", searchKey: "八三夭 想見你想見你想見你 KTV 伴奏" },
+      { id: "s08", title: "東區東區", artist: "八三夭", cat: "band", ktvId: "", mvId: "", searchKey: "八三夭 東區東區 KTV 伴奏" },
+      { id: "s09", title: "當", artist: "動力火車", cat: "band", ktvId: "", mvId: "", searchKey: "動力火車 當 KTV 伴奏" },
+      { id: "s10", title: "我很好騙", artist: "動力火車", cat: "band", ktvId: "", mvId: "", searchKey: "動力火車 我很好騙 KTV 伴奏" },
+      { id: "s11", title: "忠孝東路走九遍", artist: "動力火車", cat: "band", ktvId: "", mvId: "", searchKey: "動力火車 忠孝東路走九遍 KTV 伴奏" },
+      { id: "s12", title: "突然好想你", artist: "五月天", cat: "band", ktvId: "", mvId: "", searchKey: "五月天 突然好想你 KTV 伴奏" },
+      { id: "s13", title: "倔強", artist: "五月天", cat: "band", ktvId: "", mvId: "", searchKey: "五月天 倔強 KTV 伴奏" },
+      { id: "s14", title: "死了都要愛", artist: "信樂團", cat: "band", ktvId: "", mvId: "", searchKey: "信樂團 死了都要愛 KTV 伴奏" },
+      { id: "s15", title: "離歌", artist: "信樂團", cat: "band", ktvId: "", mvId: "", searchKey: "信樂團 離歌 KTV 伴奏" },
+      { id: "s16", title: "天高地厚", artist: "信樂團", cat: "band", ktvId: "", mvId: "", searchKey: "信樂團 天高地厚 KTV 伴奏" },
+      { id: "s17", title: "披星戴月的想你", artist: "告五人", cat: "band", ktvId: "", mvId: "", searchKey: "告五人 披星戴月的想你 KTV 伴奏" },
+      { id: "s18", title: "愛人錯過", artist: "告五人", cat: "band", ktvId: "", mvId: "", searchKey: "告五人 愛人錯過 KTV 伴奏" },
+      { id: "s21", title: "小情歌", artist: "蘇打綠", cat: "band", ktvId: "", mvId: "", searchKey: "蘇打綠 小情歌 KTV 伴奏" },
+      { id: "s22", title: "山海", artist: "草東沒有派對", cat: "band", ktvId: "", mvId: "", searchKey: "草東沒有派對 山海 KTV 伴奏" },
+
+      // 🎵 抖音爆紅神曲（預載熱門精選 + 支援一鍵「線上搜更多」挖掘驚喜）
+      { id: "s28", title: "跳樓機", artist: "LBI利比", cat: "tiktok", ktvId: "", mvId: "", searchKey: "LBI利比 跳樓機 KTV 伴奏" },
+      { id: "s29", title: "北京沒有你", artist: "陶不易", cat: "tiktok", ktvId: "", mvId: "", searchKey: "陶不易 北京沒有你 KTV 伴奏" },
+      { id: "s36", title: "我會等", artist: "承桓", cat: "tiktok", ktvId: "", mvId: "", searchKey: "承桓 我會等 KTV 伴奏" },
+      { id: "s37", title: "嘉賓", artist: "張遠", cat: "tiktok", ktvId: "", mvId: "", searchKey: "張遠 嘉賓 KTV 伴奏" },
+      { id: "s38", title: "起風了", artist: "買辣椒也用券", cat: "tiktok", ktvId: "", mvId: "", searchKey: "買辣椒也用券 起風了 KTV 伴奏" },
+      { id: "s39", title: "熱愛105°C的你", artist: "阿肆", cat: "tiktok", ktvId: "", mvId: "", searchKey: "阿肆 熱愛105度的你 KTV 伴奏" },
+      { id: "s40", title: "太陽", artist: "邱振哲", cat: "tiktok", ktvId: "", mvId: "", searchKey: "邱振哲 太陽 KTV 伴奏" },
+      { id: "s41", title: "孤勇者", artist: "陳奕迅", cat: "tiktok", ktvId: "", mvId: "", searchKey: "陳奕迅 孤勇者 KTV 伴奏" },
+
+      // 🏮 台語經典必唱（長輩與全場大合唱最愛）
+      { id: "s32", title: "家後", artist: "江蕙", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "江蕙 家後 KTV 伴奏" },
+      { id: "s42", title: "落雨聲", artist: "江蕙", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "江蕙 落雨聲 KTV 伴奏" },
+      { id: "s43", title: "酒後的心聲", artist: "江蕙", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "江蕙 酒後的心聲 KTV 伴奏" },
+      { id: "s44", title: "堅持", artist: "翁立友", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "翁立友 堅持 KTV 伴奏" },
+      { id: "s45", title: "我問天", artist: "翁立友", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "翁立友 我問天 KTV 伴奏" },
+      { id: "s46", title: "愛拚才會贏", artist: "葉啟田", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "葉啟田 愛拚才會贏 KTV 伴奏" },
+      { id: "s47", title: "歡喜就好", artist: "陳雷", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "陳雷 歡喜就好 KTV 伴奏" },
+      { id: "s48", title: "阿嬤的話", artist: "蕭煌奇", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "蕭煌奇 阿嬤的話 KTV 伴奏" },
+      { id: "s49", title: "人生的歌", artist: "黃乙玲", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "黃乙玲 人生的歌 KTV 伴奏" },
+      { id: "s19", title: "浪子回頭", artist: "茄子蛋", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "茄子蛋 浪子回頭 KTV 伴奏" },
+      { id: "s20", title: "浪流連", artist: "茄子蛋", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "茄子蛋 浪流連 KTV 伴奏" },
+      { id: "s23", title: "癡情男子漢", artist: "玖壹壹", cat: "taiwanese", ktvId: "", mvId: "", searchKey: "玖壹壹 癡情男子漢 KTV 伴奏" },
+
+      // 💑 男女對唱情歌
+      { id: "s30", title: "珊瑚海", artist: "周杰倫 & 梁心頤", cat: "duet", ktvId: "", mvId: "", searchKey: "周杰倫 珊瑚海 KTV 伴奏" },
+      { id: "s31", title: "小酒窩", artist: "林俊傑 & 蔡卓妍", cat: "duet", ktvId: "", mvId: "", searchKey: "林俊傑 小酒窩 KTV 伴奏" },
+      { id: "s50", title: "男人情女人心", artist: "袁小迪 & 龍千玉", cat: "duet", ktvId: "", mvId: "", searchKey: "袁小迪 龍千玉 男人情女人心 KTV 伴奏" },
+      { id: "s51", title: "屋頂", artist: "吳宗憲 & 溫嵐", cat: "duet", ktvId: "", mvId: "", searchKey: "吳宗憲 溫嵐 屋頂 KTV 伴奏" },
+      { id: "s52", title: "私奔到月球", artist: "五月天 & 陳綺貞", cat: "duet", ktvId: "", mvId: "", searchKey: "五月天 陳綺貞 私奔到月球 KTV 伴奏" },
+      { id: "s53", title: "雪中紅", artist: "王識賢 & 陳亮吟", cat: "duet", ktvId: "", mvId: "", searchKey: "王識賢 陳亮吟 雪中紅 KTV 伴奏" }
+    ];
+
+    const ARTISTS = [
+      // 🎤 華語男 (36)
+      { name: "周杰倫", type: "mandarin_male" },
+      { name: "林俊傑", type: "mandarin_male" },
+      { name: "張學友", type: "mandarin_male" },
+      { name: "陳奕迅", type: "mandarin_male" },
+      { name: "李聖傑", type: "mandarin_male" },
+      { name: "韋禮安", type: "mandarin_male" },
+      { name: "陶喆", type: "mandarin_male" },
+      { name: "王力宏", type: "mandarin_male" },
+      { name: "周興哲", type: "mandarin_male" },
+      { name: "盧廣仲", type: "mandarin_male" },
+      { name: "張震嶽", type: "mandarin_male" },
+      { name: "蕭敬騰", type: "mandarin_male" },
+      { name: "林宥嘉", type: "mandarin_male" },
+      { name: "羅志祥", type: "mandarin_male" },
+      { name: "潘瑋柏", type: "mandarin_male" },
+      { name: "張信哲", type: "mandarin_male" },
+      { name: "伍佰", type: "mandarin_male" },
+      { name: "劉德華", type: "mandarin_male" },
+      { name: "郭富城", type: "mandarin_male" },
+      { name: "黎明", type: "mandarin_male" },
+      { name: "任賢齊", type: "mandarin_male" },
+      { name: "周華健", type: "mandarin_male" },
+      { name: "李宗盛", type: "mandarin_male" },
+      { name: "齊秦", type: "mandarin_male" },
+      { name: "童安格", type: "mandarin_male" },
+      { name: "費玉清", type: "mandarin_male" },
+      { name: "薛之謙", type: "mandarin_male" },
+      { name: "毛不易", type: "mandarin_male" },
+      { name: "李榮浩", type: "mandarin_male" },
+      { name: "胡夏", type: "mandarin_male" },
+      { name: "楊宗緯", type: "mandarin_male" },
+      { name: "光良", type: "mandarin_male" },
+      { name: "品冠", type: "mandarin_male" },
+      { name: "曹格", type: "mandarin_male" },
+      { name: "吳克群", type: "mandarin_male" },
+      { name: "高爾宣", type: "mandarin_male" },
+
+      // 🎤 華語女 (35)
+      { name: "鄧紫棋", type: "mandarin_female" },
+      { name: "田馥甄", type: "mandarin_female" },
+      { name: "梁靜茹", type: "mandarin_female" },
+      { name: "A-Lin", type: "mandarin_female" },
+      { name: "蔡依林", type: "mandarin_female" },
+      { name: "張惠妹", type: "mandarin_female" },
+      { name: "孫燕姿", type: "mandarin_female" },
+      { name: "徐佳瑩", type: "mandarin_female" },
+      { name: "戴佩妮", type: "mandarin_female" },
+      { name: "王心凌", type: "mandarin_female" },
+      { name: "魏如萱", type: "mandarin_female" },
+      { name: "楊丞琳", type: "mandarin_female" },
+      { name: "莫文蔚", type: "mandarin_female" },
+      { name: "彭佳慧", type: "mandarin_female" },
+      { name: "林憶蓮", type: "mandarin_female" },
+      { name: "那英", type: "mandarin_female" },
+      { name: "王菲", type: "mandarin_female" },
+      { name: "張韶涵", type: "mandarin_female" },
+      { name: "郭靜", type: "mandarin_female" },
+      { name: "范瑋琪", type: "mandarin_female" },
+      { name: "劉若英", type: "mandarin_female" },
+      { name: "陳綺貞", type: "mandarin_female" },
+      { name: "蔡健雅", type: "mandarin_female" },
+      { name: "李玟", type: "mandarin_female" },
+      { name: "蕭亞軒", type: "mandarin_female" },
+      { name: "溫嵐", type: "mandarin_female" },
+      { name: "丁噹", type: "mandarin_female" },
+      { name: "家家", type: "mandarin_female" },
+      { name: "艾怡良", type: "mandarin_female" },
+      { name: "郁可唯", type: "mandarin_female" },
+      { name: "單依純", type: "mandarin_female" },
+      { name: "陳粒", type: "mandarin_female" },
+      { name: "鄧麗君", type: "mandarin_female" },
+      { name: "辛曉琪", type: "mandarin_female" },
+      { name: "萬芳", type: "mandarin_female" },
+
+      // 🏮 台語男 (30)
+      { name: "翁立友", type: "taiwanese_male" },
+      { name: "蕭煌奇", type: "taiwanese_male" },
+      { name: "葉啟田", type: "taiwanese_male" },
+      { name: "洪榮宏", type: "taiwanese_male" },
+      { name: "陳雷", type: "taiwanese_male" },
+      { name: "羅時豐", type: "taiwanese_male" },
+      { name: "王識賢", type: "taiwanese_male" },
+      { name: "袁小迪", type: "taiwanese_male" },
+      { name: "蔡小虎", type: "taiwanese_male" },
+      { name: "施文彬", type: "taiwanese_male" },
+      { name: "沈文程", type: "taiwanese_male" },
+      { name: "許富凱", type: "taiwanese_male" },
+      { name: "荒山亮", type: "taiwanese_male" },
+      { name: "陳一郎", type: "taiwanese_male" },
+      { name: "郭金發", type: "taiwanese_male" },
+      { name: "余天", type: "taiwanese_male" },
+      { name: "蔡振南", type: "taiwanese_male" },
+      { name: "陳昇", type: "taiwanese_male" },
+      { name: "流氓阿德", type: "taiwanese_male" },
+      { name: "鄭進一", type: "taiwanese_male" },
+      { name: "阿吉仔", type: "taiwanese_male" },
+      { name: "七郎", type: "taiwanese_male" },
+      { name: "李明洋", type: "taiwanese_male" },
+      { name: "莊振凱", type: "taiwanese_male" },
+      { name: "楊哲", type: "taiwanese_male" },
+      { name: "陳隨意", type: "taiwanese_male" },
+      { name: "吳宗憲", type: "taiwanese_male" },
+      { name: "康康", type: "taiwanese_male" },
+      { name: "澎恰恰", type: "taiwanese_male" },
+      { name: "高向鵬", type: "taiwanese_male" },
+
+      // 🏮 台語女 (30)
+      { name: "江蕙", type: "taiwanese_female" },
+      { name: "黃乙玲", type: "taiwanese_female" },
+      { name: "龍千玉", type: "taiwanese_female" },
+      { name: "蔡秋鳳", type: "taiwanese_female" },
+      { name: "詹雅雯", type: "taiwanese_female" },
+      { name: "張秀卿", type: "taiwanese_female" },
+      { name: "孫淑媚", type: "taiwanese_female" },
+      { name: "謝金燕", type: "taiwanese_female" },
+      { name: "秀蘭瑪雅", type: "taiwanese_female" },
+      { name: "陳盈潔", type: "taiwanese_female" },
+      { name: "曾心梅", type: "taiwanese_female" },
+      { name: "朱海君", type: "taiwanese_female" },
+      { name: "曹雅雯", type: "taiwanese_female" },
+      { name: "喬幼", type: "taiwanese_female" },
+      { name: "向蕙玲", type: "taiwanese_female" },
+      { name: "張蓉蓉", type: "taiwanese_female" },
+      { name: "董育君", type: "taiwanese_female" },
+      { name: "謝宜君", type: "taiwanese_female" },
+      { name: "李千娜", type: "taiwanese_female" },
+      { name: "黃妃", type: "taiwanese_female" },
+      { name: "方瑞娥", type: "taiwanese_female" },
+      { name: "白冰冰", type: "taiwanese_female" },
+      { name: "陳小雲", type: "taiwanese_female" },
+      { name: "金佩姍", type: "taiwanese_female" },
+      { name: "潘越雲", type: "taiwanese_female" },
+      { name: "江美麗", type: "taiwanese_female" },
+      { name: "林姍", type: "taiwanese_female" },
+      { name: "談詩玲", type: "taiwanese_female" },
+      { name: "郭婷筠", type: "taiwanese_female" },
+      { name: "賴慧如", type: "taiwanese_female" },
+
+      // 🎸 樂團團體 (34)
+      { name: "美秀集團", type: "band" },
+      { name: "八三夭", type: "band" },
+      { name: "動力火車", type: "band" },
+      { name: "五月天", type: "band" },
+      { name: "信樂團", type: "band" },
+      { name: "告五人", type: "band" },
+      { name: "茄子蛋", type: "band" },
+      { name: "蘇打綠", type: "band" },
+      { name: "草東沒有派對", type: "band" },
+      { name: "滅火器", type: "band" },
+      { name: "玖壹壹", type: "band" },
+      { name: "宇宙人", type: "band" },
+      { name: "理想混蛋", type: "band" },
+      { name: "麋先生", type: "band" },
+      { name: "TRASH", type: "band" },
+      { name: "老王樂隊", type: "band" },
+      { name: "怕胖團", type: "band" },
+      { name: "落日飛車", type: "band" },
+      { name: "旺福", type: "band" },
+      { name: "F.I.R.飛兒樂團", type: "band" },
+      { name: "S.H.E", type: "band" },
+      { name: "5566", type: "band" },
+      { name: "Energy", type: "band" },
+      { name: "頑童MJ116", type: "band" },
+      { name: "芒果醬 Mango Jump", type: "band" },
+      { name: "康士坦的變化球", type: "band" },
+      { name: "血肉果汁機", type: "band" },
+      { name: "拍謝少年", type: "band" },
+      { name: "優客李林", type: "band" },
+      { name: "無印良品", type: "band" },
+      { name: "飛輪海", type: "band" },
+      { name: "棉花糖", type: "band" },
+      { name: "南拳媽媽", type: "band" },
+      { name: "辦桌二人組", type: "band" }
+    ];
+
+    const CHART_DISCOVERY_QUERIES = {
+      hot: [
+        "華語流行排行榜 KTV 伴奏 2025 2026",
+        "KTV 必點華語抒情金曲 伴奏",
+        "錢櫃 好樂迪 華語熱門點播 KTV 伴奏"
+      ],
+      band: [
+        "台灣獨立樂團 熱門歌曲 KTV 伴奏",
+        "台灣搖滾樂團 必唱金曲 KTV 伴奏",
+        "華語樂團 現場熱血神曲 KTV 伴奏"
+      ],
+      tiktok: [
+        "抖音爆紅神曲 KTV 伴奏 2025 2026",
+        "抖音最火中文歌 KTV 伴奏 歌詞",
+        "TikTok 熱門洗腦神曲 KTV 伴奏",
+        "抖音流行情歌 KTV 伴奏"
+      ],
+      taiwanese: [
+        "台語經典老歌 KTV 伴奏 精選",
+        "台語熱門排行榜 KTV 伴奏",
+        "台語百萬金曲 KTV 伴奏 字幕"
+      ],
+      duet: [
+        "男女對唱情歌 KTV 伴奏 精選",
+        "台語男女對唱 KTV 伴奏 必點",
+        "華語經典對唱情歌 KTV 伴奏"
+      ]
+    };
+
+    const PIPED_INSTANCES = [
+      "https://pipedapi.kavin.rocks",
+      "https://pipedapi.adminforge.de",
+      "https://api.piped.private.coffee"
+    ];
+
+    const DEFAULT_PAGES_URL = "https://cposram.github.io/cktv/";
+
+    /* =========================================================================
+       2. 包廂房號與雙模式初期化
+       ========================================================================= */
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramRoom = (urlParams.get("room") || "").trim();
+    let isRemoteMode = !!paramRoom;
+    let roomId = paramRoom || localStorage.getItem("ktv_room_id") || String(Math.floor(1000 + Math.random() * 9000));
+    if (!isRemoteMode) {
+      localStorage.setItem("ktv_room_id", roomId);
+    }
+    window.getCurrentRoomId = () => roomId;
+
+    let ytPlayer = null;
+    let ytReady = false;
+    let isDirectVideo = false;
+    let currentSong = SONG_CATALOG[0];
+    let isBootStandbySong = true;
+    let queue = [];
+    let favorites = JSON.parse(localStorage.getItem("ktv_favorites") || "[]");
+    let vocalMode = "ktv";
+    let resolvedVariantCache = {};
+    let pitchSemitones = 0;
+    let relayIndex = 0;
+    let isSeeking = false;
+    let isPanelRaised = false;
+    let isFullscreen = false;
+    let hideBarTimer = null;
+    let autoCollapseTimer = null;
+    let pendingSeekSeconds = 0;
+    let remoteControlAllowed = true;
+
+    // 播放候補佇列與自動容錯切換狀態（主動切換第二首選）
+    let currentCandidates = [];
+    let currentCandidateIdx = 0;
+    let activeVideoId = "";
+    let playWatchdogTimer = null;
+    let failoverAttemptCount = 0;
+    const failedVideoIds = new Set();
+    const chartExtraSongs = { hot: [], band: [], tiktok: [], taiwanese: [], duet: [] };
+    const chartDiscoveryCursor = { hot: 0, band: 0, tiktok: 0, taiwanese: 0, duet: 0 };
+
+    if (!isRemoteMode) {
+      const ytScript = document.createElement("script");
+      ytScript.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(ytScript);
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      if (isRemoteMode) return;
+      const safeOrigin = (window.location.protocol === "http:" || window.location.protocol === "https:")
+        ? window.location.origin
+        : "https://www.youtube-nocookie.com";
+      ytPlayer = new YT.Player("yt-player", {
+        height: "100%",
+        width: "100%",
+        host: "https://www.youtube-nocookie.com",
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          fs: 0,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          iv_load_policy: 3,
+          disablekb: 1,
+          origin: safeOrigin
+        },
+        events: {
+          onReady: () => {
+            ytReady = true;
+            playSong(currentSong, 0, { isBootStandby: true });
+            setInterval(updateProgressBar, 500);
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) {
+              clearPlayWatchdog();
+              failoverAttemptCount = 0;
+              if (pendingSeekSeconds > 1) {
+                const target = pendingSeekSeconds;
+                pendingSeekSeconds = 0;
+                try { ytPlayer.seekTo(target, true); } catch (err) {}
+              }
+            }
+            if (e.data === YT.PlayerState.ENDED) {
+              clearPlayWatchdog();
+              handleSongEnded();
+            }
+          },
+          onError: (e) => {
+            clearPlayWatchdog();
+            handlePlaybackFailure(`YT_ERR_${e && e.data ? e.data : "RESTRICTED"}`);
+          }
+        }
+      });
+    };
+
+    window.initRoomSyncAfterModule = function () {
+      if (isRemoteMode) {
+        enableRemoteModeUI();
+        if (window.fbBindGuestRoom) window.fbBindGuestRoom(roomId);
+      } else {
+        if (window.fbBindHostRoom) window.fbBindHostRoom(roomId);
+        syncHostStateNow();
+      }
+      refreshQrCode();
+    };
+
+    function enableRemoteModeUI() {
+      isRemoteMode = true;
+      document.body.classList.add("remote-mode");
+      document.getElementById("nav-qr-btn").textContent = `📱 包廂 ${roomId}`;
+      document.getElementById("np-host-actions").style.display = "none";
+      document.getElementById("np-remote-actions").style.display = "flex";
+      document.getElementById("remote-conn-bar").style.display = "flex";
+      document.getElementById("host-queue-toolbar").style.display = "none";
+      document.getElementById("remote-queue-toolbar").style.display = "flex";
+      document.getElementById("guest-name-input").value = localStorage.getItem("ktv_guest_name") || "賓客";
+      updateRemoteDeckVisibility();
+      switchTab("search");
+      showToast(`📱 已連線至包廂 ${roomId} 點歌台`);
+    }
+
+    function updateRemoteDeckVisibility() {
+      if (!isRemoteMode) return;
+      const deck = document.getElementById("remote-mini-deck");
+      const lockedHint = document.getElementById("remote-ctrl-locked-hint");
+      if (deck) deck.style.display = remoteControlAllowed ? "grid" : "none";
+      if (lockedHint) lockedHint.style.display = remoteControlAllowed ? "none" : "block";
+    }
+
+    function testRemoteConnection() {
+      if (window.reconnectFirebaseDb) window.reconnectFirebaseDb();
+    }
+
+    function switchToHostMode() {
+      window.location.href = window.location.origin + window.location.pathname;
+    }
+
+    function saveGuestName() {
+      const v = document.getElementById("guest-name-input").value.trim() || "賓客";
+      localStorage.setItem("ktv_guest_name", v);
+    }
+
+    function isAllowRemoteControlEnabled() {
+      const el = document.getElementById("chk-allow-remote-ctrl");
+      return el ? el.checked : true;
+    }
+
+    function syncHostStateNow() {
+      if (isRemoteMode || !window.fbSyncHostState) return;
+      window.fbSyncHostState(roomId, {
+        nowPlaying: {
+          title: currentSong.title,
+          artist: currentSong.artist,
+          vocalMode
+        },
+        allowRemoteControl: isAllowRemoteControlEnabled(),
+        queue: queue.slice(0, 50)
+      });
+    }
+
+    window.onRemoteSongReceived = function (req) {
+      const songObj = {
+        id: req.id || ("rm_" + Date.now()),
+        title: req.title || "未知歌曲",
+        artist: req.artist || "賓客點播",
+        ktvId: req.ktvId || "",
+        mvId: req.mvId || "",
+        searchKey: req.searchKey || `${req.title} ${req.artist} KTV 伴奏`,
+        orderedBy: req.user || "賓客"
+      };
+
+      const allowCtrl = isAllowRemoteControlEnabled();
+      if (req.playNow && allowCtrl) {
+        isBootStandbySong = false;
+        playSong(songObj, 0);
+        showToast(`▶ [${songObj.orderedBy}] 遠端立即播：${songObj.title}`);
+        return;
+      }
+
+      if (req.insertFront || req.playNow) {
+        queue.unshift(songObj);
+        showToast(`⚡ [${songObj.orderedBy}] 插播：${songObj.title}`);
+      } else {
+        const autoPlayOnOrder = document.getElementById("chk-auto-play-order")?.checked;
+        if (autoPlayOnOrder && isBootStandbySong && queue.length === 0) {
+          isBootStandbySong = false;
+          playSong(songObj, 0);
+          showToast(`▶️ [${songObj.orderedBy}] 點歌自動播放：${songObj.title}`);
+          return;
+        }
+        queue.push(songObj);
+        showToast(`📱 [${songObj.orderedBy}] 點歌：${songObj.title}`);
+        if (autoPlayOnOrder) ensurePlayerIsPlaying();
+      }
+      renderQueue();
+      syncHostStateNow();
+      trackSongOrderStat(song);
+    };
+
+    window.onRemoteCommandReceived = function (cmd) {
+      if (isRemoteMode) return;
+      if (!isAllowRemoteControlEnabled()) {
+        showToast("🔒 已攔截遠端控制（目前設定關閉遠端控制）");
+        return;
+      }
+      const who = cmd.user || "遠端手機";
+      if (cmd.action === "togglePlay") {
+        togglePlayPause();
+        showToast(`🎮 [${who}] 切換播放/暫停`);
+      } else if (cmd.action === "nextSong") {
+        nextSong();
+        showToast(`⏭️ [${who}] 遠端切歌`);
+      } else if (cmd.action === "toggleVocal") {
+        toggleVocalMode();
+      } else if (cmd.action === "switchVariant") {
+        const keepSec = Math.floor(getCurrentPlaybackTime());
+        if (cmd.videoId) {
+          playSpecificVideoId(cmd.videoId, `[${who}] ${cmd.label || "指定版本"}`, keepSec);
+          collapseAndFullscreen();
+        } else if (cmd.query) {
+          switchVariantAndLoad(cmd.query, `[${who}] ${cmd.label || cmd.query}`);
+        }
+      }
+    };
+
+    window.onHostStateUpdated = function (st) {
+      if (!st) return;
+      const prevAllow = remoteControlAllowed;
+      remoteControlAllowed = typeof st.allowRemoteControl === "boolean" ? st.allowRemoteControl : true;
+      updateRemoteDeckVisibility();
+
+      if (st.nowPlaying) {
+        currentSong = {
+          ...currentSong,
+          title: st.nowPlaying.title || currentSong.title,
+          artist: st.nowPlaying.artist || currentSong.artist
+        };
+        const vm = st.nowPlaying.vocalMode || "ktv";
+        vocalMode = vm;
+        document.getElementById("np-title").textContent = `🎤 [電視正在播] ${currentSong.title} - ${currentSong.artist}`;
+        document.getElementById("np-sub").textContent = `包廂房號：${roomId} ｜ 模式：${vm === "ktv" ? "🎤 伴奏優先" : "🎵 原聲優先"}`;
+
+        const rmVocalBtn = document.getElementById("rm-btn-vocal");
+        const rmVocalLbl = document.getElementById("rm-vocal-label");
+        if (rmVocalBtn && rmVocalLbl) {
+          rmVocalBtn.classList.toggle("vocal-active", vm === "ktv");
+          rmVocalBtn.classList.toggle("vocal-mv", vm === "mv");
+          rmVocalLbl.textContent = vm === "ktv" ? "人聲 狀態:伴奏" : "人聲 狀態:原聲";
+        }
+      }
+
+      queue = Array.isArray(st.queue) ? st.queue : [];
+      renderQueue();
+
+      if (prevAllow !== remoteControlAllowed) {
+        executeSearch(true);
+        renderChart(currentChartCat);
+      }
+    };
+
+    async function sendRemoteControl(action, extra = {}) {
+      if (!isRemoteMode) return;
+      if (!remoteControlAllowed) {
+        showToast("🔒 主唱台目前已關閉遠端控制");
+        return;
+      }
+      const user = (document.getElementById("guest-name-input").value || "").trim() || "賓客";
+      try {
+        await window.fbSendRemoteCommand(roomId, { action, user, ...extra });
+        const names = {
+          togglePlay: "⏯️ 已送出播放/暫停指令",
+          nextSong: "⏭️ 已送出切歌指令",
+          toggleVocal: "🎤 已送出人聲/伴奏切換指令",
+          switchVariant: "🔄 已送出換版本指令"
+        };
+        showToast(names[action] || "✅ 已傳送遠端指令");
+      } catch (err) {
+        showToast(`❌ 傳送失敗：${err.message}`);
+      }
+    }
+
+    /* =========================================================================
+       3. QR Code 產生與房號管理（自動帶入 db 網址參數確保跨裝置一致）
+       ========================================================================= */
+    function getShareBaseUrl() {
+      const host = (window.location.hostname || "").toLowerCase();
+      if (host.includes("youtube-nocookie.com") || host.includes("youtube.com") || window.AndroidBridge) {
+        return DEFAULT_PAGES_URL;
+      }
+      if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+        return window.location.origin + window.location.pathname;
+      }
+      return DEFAULT_PAGES_URL;
+    }
+
+    function refreshQrCode() {
+      const base = getShareBaseUrl();
+      const sep = base.includes("?") ? "&" : "?";
+      const dbUrl = window.getCurrentFbDbUrl ? window.getCurrentFbDbUrl() : "https://cktv-room-default-rtdb.asia-southeast1.firebasedatabase.app";
+      const fullUrl = `${base}${sep}room=${encodeURIComponent(roomId)}&db=${encodeURIComponent(dbUrl)}`;
+      const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=${encodeURIComponent(fullUrl)}`;
+
+      document.getElementById("qr-room-label").textContent = roomId;
+      document.getElementById("room-id-input").value = roomId;
+      document.getElementById("qr-share-url").value = fullUrl;
+      document.getElementById("qr-img").src = qrApiUrl;
+
+      const floatImg = document.getElementById("floating-qr-img");
+      const floatRoom = document.getElementById("floating-qr-room-num");
+      if (floatImg) floatImg.src = qrApiUrl;
+      if (floatRoom) floatRoom.textContent = roomId;
+
+      if (!isRemoteMode) {
+        document.getElementById("nav-qr-btn").textContent = `📱 掃碼(${roomId})`;
+      }
+      updateFloatingQrVisibility();
+      updateNowPlayingUI();
+    }
+
+    function updateFloatingQrVisibility() {
+      const card = document.getElementById("floating-qr-card");
+      if (!card) return;
+      const show = !isRemoteMode && (document.getElementById("chk-floating-qr")?.checked !== false);
+      card.classList.toggle("hidden-qr", !show);
+    }
+
+    function openQrModal() {
+      refreshQrCode();
+      openModal("modal-qr");
+      if (window.testHostFirebaseConnection) window.testHostFirebaseConnection();
+    }
+
+    function applyCustomRoom() {
+      const val = document.getElementById("room-id-input").value.trim().replace(/[^a-zA-Z0-9_-]/g, "");
+      if (!val) return showToast("請輸入有效房號");
+      roomId = val;
+      if (!isRemoteMode) localStorage.setItem("ktv_room_id", roomId);
+      refreshQrCode();
+      if (window.initRoomSyncAfterModule) window.initRoomSyncAfterModule();
+      showToast(`✅ 已切換至包廂 ${roomId}`);
+    }
+
+    function generateNewRoom() {
+      roomId = String(Math.floor(1000 + Math.random() * 9000));
+      if (!isRemoteMode) localStorage.setItem("ktv_room_id", roomId);
+      refreshQrCode();
+      if (window.initRoomSyncAfterModule) window.initRoomSyncAfterModule();
+      showToast(`🎲 已建立新包廂房號：${roomId}`);
+    }
+
+    function copyShareUrl() {
+      const inp = document.getElementById("qr-share-url");
+      inp.select();
+      navigator.clipboard?.writeText(inp.value).catch(() => {});
+      showToast("📋 已複製掃碼點歌連結");
+    }
+
+    /* =========================================================================
+       4. 播放器核心控制 ＋ 主動切換第二首選容錯引擎 ＋ 無縫接軌同一個秒數
+       ========================================================================= */
+    function getCurrentPlaybackTime() {
+      if (isDirectVideo) {
+        const v = document.getElementById("direct-video");
+        return v && !isNaN(v.currentTime) ? v.currentTime : 0;
+      }
+      if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === "function") {
+        const t = ytPlayer.getCurrentTime();
+        return typeof t === "number" && !isNaN(t) ? t : 0;
+      }
+      return 0;
+    }
+
+    function clearPlayWatchdog() {
+      if (playWatchdogTimer) {
+        clearTimeout(playWatchdogTimer);
+        playWatchdogTimer = null;
+      }
+    }
+
+    function startPlayWatchdog(expectedVid, resumeAt) {
+      clearPlayWatchdog();
+      playWatchdogTimer = setTimeout(() => {
+        if (isDirectVideo || !ytReady || !ytPlayer) return;
+        let state = -1;
+        let cur = 0;
+        try {
+          state = ytPlayer.getPlayerState();
+          cur = ytPlayer.getCurrentTime() || 0;
+        } catch (e) {}
+        // 若超過 5.5 秒仍卡在未開始(-1)或已提示(5)且進度未動，判定為無法嵌入播放，主動切第二首選
+        if ((state === -1 || state === 5) && Math.abs(cur - resumeAt) < 0.4) {
+          handlePlaybackFailure("WATCHDOG_UNSTARTED");
+        }
+      }, 5500);
+    }
+
+    async function buildCandidateListForSong(song, mode) {
+      const list = [];
+      const seen = new Set();
+      const pushUnique = (vid, title, artist) => {
+        if (!vid || seen.has(vid) || failedVideoIds.has(vid)) return;
+        seen.add(vid);
+        list.push({ ktvId: vid, title: title || song.title, artist: artist || song.artist });
+      };
+
+      const cacheKey = `${song.title}_${song.artist}_${mode}`;
+      if (resolvedVariantCache[cacheKey]) {
+        pushUnique(resolvedVariantCache[cacheKey], song.title, song.artist);
+      }
+
+      if (mode === "ktv" && song.ktvId) pushUnique(song.ktvId, song.title, song.artist);
+      if (mode === "mv" && song.mvId) pushUnique(song.mvId, song.title, song.artist);
+
+      const primaryQuery = mode === "ktv"
+        ? (song.searchKey || `${song.title} ${song.artist} KTV 伴奏`)
+        : `${song.title} ${song.artist} 官方 MV`;
+
+      const remoteItems = await fetchRemoteKtvSongs(primaryQuery, true);
+      for (const it of remoteItems) {
+        pushUnique(it.ktvId, it.title, it.artist);
+      }
+
+      if (list.length < 2) {
+        const altQuery = mode === "ktv"
+          ? `${song.title} ${song.artist} 動態歌詞`
+          : `${song.title} ${song.artist} 歌詞`;
+        const altItems = await fetchRemoteKtvSongs(altQuery, true);
+        for (const it of altItems) {
+          pushUnique(it.ktvId, it.title, it.artist);
+        }
+      }
+
+      return list;
+    }
+
+    async function loadCandidateAtIndex(idx, startSec = 0) {
+      const cand = currentCandidates[idx];
+      if (!cand || !cand.ktvId) return false;
+
+      currentCandidateIdx = idx;
+      activeVideoId = cand.ktvId;
+      const resumeAt = Math.max(0, Math.floor(startSec || 0));
+      const cacheKey = `${currentSong.title}_${currentSong.artist}_${vocalMode}`;
+      resolvedVariantCache[cacheKey] = cand.ktvId;
+
+      const engine = document.getElementById("setting-engine").value;
+      const directEl = document.getElementById("direct-video");
+      const ytEl = document.getElementById("yt-player");
+
+      if (engine === "piped") {
+        const streamUrl = await fetchPipedStream(cand.ktvId);
+        if (streamUrl) {
+          clearPlayWatchdog();
+          isDirectVideo = true;
+          if (ytReady && ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+          ytEl.style.display = "none";
+          directEl.style.display = "block";
+          directEl.src = streamUrl;
+          directEl.preservesPitch = false;
+          directEl.playbackRate = Math.pow(2, pitchSemitones / 12);
+          directEl.onloadedmetadata = () => {
+            if (resumeAt > 0) directEl.currentTime = resumeAt;
+            directEl.play().catch(() => {});
+          };
+          showToast(resumeAt > 0 ? `✅ 已於 ${formatTime(resumeAt)} 無縫接軌串流播放` : "✅ 已啟用無廣告串流播放");
+          return true;
+        }
+      }
+
+      isDirectVideo = false;
+      directEl.pause();
+      directEl.style.display = "none";
+      ytEl.style.display = "block";
+
+      if (ytReady && ytPlayer) {
+        pendingSeekSeconds = resumeAt;
+        ytPlayer.loadVideoById({ videoId: cand.ktvId, startSeconds: resumeAt });
+        startPlayWatchdog(cand.ktvId, resumeAt);
+        return true;
+      }
+      return false;
+    }
+
+    async function handlePlaybackFailure(reason) {
+      if (isRemoteMode) return;
+      const keepSec = Math.floor(getCurrentPlaybackTime());
+
+      if (activeVideoId) {
+        failedVideoIds.add(activeVideoId);
+        const cacheKey = `${currentSong.title}_${currentSong.artist}_${vocalMode}`;
+        if (resolvedVariantCache[cacheKey] === activeVideoId) {
+          delete resolvedVariantCache[cacheKey];
+        }
+      }
+
+      failoverAttemptCount += 1;
+      if (failoverAttemptCount > 5) {
+        showToast("⚠️ 找不到可嵌入片源，已自動跳下一首");
+        failoverAttemptCount = 0;
+        nextSong();
+        return;
+      }
+
+      // 1. 先從目前候補清單尋找「第二首選」（下一個尚未失敗的片源）
+      let nextIdx = -1;
+      for (let i = currentCandidateIdx + 1; i < currentCandidates.length; i++) {
+        if (!failedVideoIds.has(currentCandidates[i].ktvId)) {
+          nextIdx = i;
+          break;
+        }
+      }
+
+      // 2. 若第一輪候補不足，主動擴大關鍵字再抓一批候補版本
+      if (nextIdx === -1) {
+        const extraQueries = [
+          `${currentSong.title} ${currentSong.artist} 伴奏 歌詞`,
+          `${currentSong.title} KTV 伴唱`,
+          `${currentSong.title} ${currentSong.artist} Cover`
+        ];
+        for (const q of extraQueries) {
+          const more = await fetchRemoteKtvSongs(q, true);
+          for (const it of more) {
+            if (it.ktvId && !failedVideoIds.has(it.ktvId) && !currentCandidates.some(c => c.ktvId === it.ktvId)) {
+              currentCandidates.push({ ktvId: it.ktvId, title: it.title, artist: it.artist });
+            }
+          }
+          if (currentCandidates.length > currentCandidateIdx + 1) break;
+        }
+        for (let i = currentCandidateIdx + 1; i < currentCandidates.length; i++) {
+          if (!failedVideoIds.has(currentCandidates[i].ktvId)) {
+            nextIdx = i;
+            break;
+          }
+        }
+      }
+
+      if (nextIdx !== -1) {
+        const choiceOrder = failoverAttemptCount + 1;
+        const cand = currentCandidates[nextIdx];
+        showToast(`⚠️ 此版本限制嵌入播放，主動切換第 ${choiceOrder} 首選...`);
+        await loadCandidateAtIndex(nextIdx, keepSec);
+      } else {
+        showToast("⚠️ 暫無其他可用版本，自動切換下一首");
+        failoverAttemptCount = 0;
+        nextSong();
+      }
+    }
+
+    async function playSong(song, startSec = 0, opts = {}) {
+      if (!song || isRemoteMode) return;
+      if (!opts.isBootStandby) {
+        isBootStandbySong = false;
+      }
+      currentSong = song;
+      failoverAttemptCount = 0;
+      const resumeAt = Math.max(0, Math.floor(startSec || 0));
+      updateNowPlayingUI();
+      renderQueue();
+      syncHostStateNow();
+
+      currentCandidates = await buildCandidateListForSong(song, vocalMode);
+      currentCandidateIdx = 0;
+
+      if (currentCandidates.length > 0) {
+        await loadCandidateAtIndex(0, resumeAt);
+      } else {
+        showToast(`⚠️ 暫未搜尋到「${song.title}」的可用影片，請檢查網路`);
+      }
+    }
+
+    function playSpecificVideoId(videoId, labelText, startSec = 0) {
+      if (!videoId) return;
+      isBootStandbySong = false;
+      failoverAttemptCount = 0;
+      const resumeAt = Math.max(0, Math.floor(startSec || 0));
+      const cacheKey = `${currentSong.title}_${currentSong.artist}_${vocalMode}`;
+      resolvedVariantCache[cacheKey] = videoId;
+      activeVideoId = videoId;
+
+      if (!currentCandidates.some(c => c.ktvId === videoId)) {
+        currentCandidates.unshift({ ktvId: videoId, title: labelText || currentSong.title, artist: currentSong.artist });
+        currentCandidateIdx = 0;
+      }
+
+      isDirectVideo = false;
+      document.getElementById("direct-video").pause();
+      document.getElementById("direct-video").style.display = "none";
+      document.getElementById("yt-player").style.display = "block";
+      if (ytReady && ytPlayer) {
+        pendingSeekSeconds = resumeAt;
+        ytPlayer.loadVideoById({ videoId, startSeconds: resumeAt });
+        startPlayWatchdog(videoId, resumeAt);
+      }
+      if (labelText) {
+        showToast(resumeAt > 0
+          ? `🔄 已於 ${formatTime(resumeAt)} 無縫切換：${labelText}`
+          : `🔄 已切換為：${labelText}`);
+      }
+    }
+
+    function ensurePlayerIsPlaying() {
+      if (isRemoteMode) return;
+      if (isDirectVideo) {
+        const v = document.getElementById("direct-video");
+        if (v && v.paused) v.play().catch(() => {});
+        return;
+      }
+      if (ytReady && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+        const st = ytPlayer.getPlayerState();
+        if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
+          try { ytPlayer.playVideo(); } catch (e) {}
+        }
+      }
+    }
+
+    async function fetchPipedStream(videoId) {
+      const tasks = PIPED_INSTANCES.map(async (base) => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 2400);
+        try {
+          const res = await fetch(`${base}/streams/${videoId}`, { signal: ctrl.signal });
+          clearTimeout(t);
+          if (!res.ok) throw new Error("HTTP");
+          const data = await res.json();
+          const mp4 = (data.videoStreams || []).find(s => s.format === "MPEG_4" && !s.videoOnly) || (data.videoStreams || [])[0];
+          if (mp4 && mp4.url) return mp4.url;
+          throw new Error("NO_STREAM");
+        } catch (e) {
+          clearTimeout(t);
+          throw e;
+        }
+      });
+      try {
+        return await Promise.any(tasks);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function handleSongEnded() {
+      if (queue.length > 0) {
+        playSong(queue.shift(), 0);
+        return;
+      }
+      if (document.getElementById("auto-relay-chk").checked) {
+        relayIndex = (relayIndex + 1) % SONG_CATALOG.length;
+        playSong(SONG_CATALOG[relayIndex], 0);
+        showToast(`🎶 自動接力連播：${SONG_CATALOG[relayIndex].title}`);
+      }
+    }
+
+    /* =========================================================================
+       5. 面板「🔼 升起（收起）」與「⛶ 放大全螢幕」＋ 5 秒自動收合
+       ========================================================================= */
+    function raisePanel() {
+      clearTimeout(autoCollapseTimer);
+      isPanelRaised = true;
+      document.body.classList.add("panel-raised");
+      document.getElementById("panel-toggle-icon").textContent = "🔽";
+      document.getElementById("panel-toggle-label").textContent = "展開面板";
+      document.getElementById("btn-panel-toggle").classList.remove("active-state");
+    }
+
+    function lowerPanel() {
+      isPanelRaised = false;
+      document.body.classList.remove("panel-raised");
+      document.getElementById("panel-toggle-icon").textContent = "🔼";
+      document.getElementById("panel-toggle-label").textContent = "收合面板";
+      document.getElementById("btn-panel-toggle").classList.add("active-state");
+      resetAutoCollapseTimer();
+    }
+
+    function isRightQueueOpen() {
+      const el = document.getElementById("right-queue-drawer");
+      return !!(el && el.classList.contains("open"));
+    }
+
+    function openRightQueueDrawer() {
+      if (isRemoteMode) {
+        switchTab("queue");
+        return;
+      }
+      const el = document.getElementById("right-queue-drawer");
+      const btn = document.getElementById("btn-right-queue");
+      if (el) el.classList.add("open");
+      if (btn) btn.classList.add("active-state");
+      renderQueue();
+      if (isFullscreen) {
+        document.body.classList.add("toolbar-visible");
+        clearTimeout(hideBarTimer);
+      }
+      resetAutoCollapseTimer();
+    }
+
+    function closeRightQueueDrawer(silent = false) {
+      const el = document.getElementById("right-queue-drawer");
+      const btn = document.getElementById("btn-right-queue");
+      if (el) el.classList.remove("open");
+      if (btn) btn.classList.remove("active-state");
+      if (!silent) {
+        if (isFullscreen) revealBottomBar();
+        resetAutoCollapseTimer();
+      }
+    }
+
+    function toggleRightQueueDrawer() {
+      isRightQueueOpen() ? closeRightQueueDrawer() : openRightQueueDrawer();
+    }
+
+    function togglePanelRaise() {
+      if (isFullscreen) {
+        exitFullscreen();
+        lowerPanel();
+        return;
+      }
+      isPanelRaised ? lowerPanel() : raisePanel();
+    }
+
+    function onStageSingleTap() {
+      if (isFullscreen) {
+        revealBottomBar();
+      } else {
+        resetAutoCollapseTimer();
+        ensurePlayerIsPlaying();
+      }
+    }
+
+    function onStageDoubleTap(e) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      toggleFullscreen();
+    }
+
+    function enterFullscreen() {
+      clearTimeout(autoCollapseTimer);
+      if (isRightQueueOpen()) closeRightQueueDrawer(true);
+      if (isFullscreen) return;
+      isFullscreen = true;
+      document.body.classList.add("is-fullscreen");
+      const stageEl = document.getElementById("tv-stage") || document.documentElement;
+      if (stageEl) stageEl.classList.add("is-fullscreen");
+      document.getElementById("fs-bar-label").textContent = "退出全螢幕";
+      document.getElementById("btn-fs-bar").classList.add("active-state");
+      revealBottomBar();
+
+      if (window.AndroidBridge && window.AndroidBridge.keepImmersive) {
+        try { window.AndroidBridge.keepImmersive(); } catch (err) {}
+      }
+
+      if (stageEl.requestFullscreen && !document.fullscreenElement) {
+        stageEl.requestFullscreen().catch(() => {});
+      } else if (stageEl.webkitRequestFullscreen && !document.webkitFullscreenElement) {
+        stageEl.webkitRequestFullscreen();
+      }
+    }
+
+    function exitFullscreen() {
+      if (!isFullscreen) return;
+      isFullscreen = false;
+      document.body.classList.remove("is-fullscreen", "toolbar-visible");
+      const stageEl = document.getElementById("tv-stage");
+      if (stageEl) stageEl.classList.remove("is-fullscreen");
+      document.getElementById("fs-bar-label").textContent = "放大全螢幕";
+      document.getElementById("btn-fs-bar").classList.remove("active-state");
+      clearTimeout(hideBarTimer);
+      resetAutoCollapseTimer();
+
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    }
+
+    function toggleFullscreen() {
+      isFullscreen ? exitFullscreen() : enterFullscreen();
+    }
+
+    // 切換版本或閒置超時：自動收合左側點歌面板與右側已點側邊欄，進入純淨全螢幕模式
+    function collapseAndFullscreen() {
+      if (isRemoteMode) return;
+      closeAllModals();
+      closeRightQueueDrawer(true);
+      raisePanel();
+      enterFullscreen();
+    }
+
+    function resetAutoCollapseTimer() {
+      clearTimeout(autoCollapseTimer);
+      if (isRemoteMode) return;
+      const chk = document.getElementById("chk-auto-collapse");
+      if (!chk || !chk.checked) return;
+      if (isAnyModalOpen()) return;
+
+      const hasOpenPanels = !isPanelRaised || isRightQueueOpen();
+      if (!hasOpenPanels) return;
+
+      autoCollapseTimer = setTimeout(() => {
+        if (isRemoteMode || isAnyModalOpen()) return;
+        const stillOpen = !isPanelRaised || isRightQueueOpen();
+        if (stillOpen && document.getElementById("chk-auto-collapse")?.checked) {
+          collapseAndFullscreen();
+          showToast("🎬 閒置 15 秒，已自動收合面板進入全螢幕模式");
+        }
+      }, 15000);
+    }
+
+    let lastIdleMoveTs = 0;
+    ["pointerdown", "touchstart", "keydown", "input", "wheel"].forEach(evtName => {
+      document.addEventListener(evtName, () => {
+        resetAutoCollapseTimer();
+      }, { passive: true, capture: true });
+    });
+    document.addEventListener("scroll", () => {
+      resetAutoCollapseTimer();
+    }, { passive: true, capture: true });
+    document.addEventListener("mousemove", () => {
+      const now = Date.now();
+      if (now - lastIdleMoveTs > 600) {
+        lastIdleMoveTs = now;
+        resetAutoCollapseTimer();
+      }
+    }, { passive: true });
+
+    function revealBottomBar() {
+      if (!isFullscreen) return;
+      document.body.classList.add("toolbar-visible");
+      clearTimeout(hideBarTimer);
+      if (isAnyModalOpen() || isRightQueueOpen()) return;
+      hideBarTimer = setTimeout(() => {
+        if (isFullscreen && !isAnyModalOpen() && !isRightQueueOpen()) {
+          document.body.classList.remove("toolbar-visible");
+        }
+      }, 3500);
+    }
+
+    document.addEventListener("mousemove", (e) => {
+      if (!isFullscreen) return;
+      if (window.innerHeight - e.clientY <= 150 || document.body.classList.contains("toolbar-visible")) {
+        revealBottomBar();
+      }
+    }, { passive: true });
+
+    // 手機/平板觸控雙擊舞台切換 #tv-stage 全螢幕
+    let lastStageTouchTs = 0;
+    const shieldEl = document.getElementById("stage-shield");
+    if (shieldEl) {
+      shieldEl.addEventListener("touchend", (e) => {
+        const now = Date.now();
+        if (now - lastStageTouchTs < 320) {
+          lastStageTouchTs = 0;
+          e.preventDefault();
+          toggleFullscreen();
+        } else {
+          lastStageTouchTs = now;
+        }
+      }, { passive: false });
+    }
+
+    function handleNativeFullscreenChange() {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsEl && isFullscreen) {
+        isFullscreen = false;
+        document.body.classList.remove("is-fullscreen", "toolbar-visible");
+        const stageEl = document.getElementById("tv-stage");
+        if (stageEl) stageEl.classList.remove("is-fullscreen");
+        document.getElementById("fs-bar-label").textContent = "放大全螢幕";
+        document.getElementById("btn-fs-bar").classList.remove("active-state");
+        resetAutoCollapseTimer();
+      }
+    }
+    document.addEventListener("fullscreenchange", handleNativeFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleNativeFullscreenChange);
+
+    /* =========================================================================
+       6. 播放鍵與歌單操作（原聲/伴奏開關無縫接軌目前秒數 + 操作完收合全螢幕）
+       ========================================================================= */
+    function togglePlayPause() {
+      if (isDirectVideo) {
+        const v = document.getElementById("direct-video");
+        v.paused ? v.play() : v.pause();
+        return;
+      }
+      if (!ytReady || !ytPlayer) return;
+      ytPlayer.getPlayerState() === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+    }
+
+    function seekRelative(sec) {
+      if (isDirectVideo) {
+        const v = document.getElementById("direct-video");
+        v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + sec));
+        return;
+      }
+      if (!ytReady || !ytPlayer) return;
+      ytPlayer.seekTo(Math.max(0, (ytPlayer.getCurrentTime() || 0) + sec), true);
+    }
+
+    function replaySong() {
+      pendingSeekSeconds = 0;
+      if (isDirectVideo) {
+        const v = document.getElementById("direct-video");
+        v.currentTime = 0; v.play();
+      } else if (ytReady && ytPlayer) {
+        ytPlayer.seekTo(0, true); ytPlayer.playVideo();
+      }
+      showToast(`🔁 重唱：${currentSong.title}`);
+    }
+
+    function nextSong() {
+      if (queue.length > 0) {
+        const s = queue.shift();
+        playSong(s, 0);
+        showToast(`⏭️ 切歌：${s.title}`);
+      } else {
+        relayIndex = (relayIndex + 1) % SONG_CATALOG.length;
+        playSong(SONG_CATALOG[relayIndex], 0);
+        showToast(`⏭️ 切歌：${SONG_CATALOG[relayIndex].title}`);
+      }
+    }
+
+    function updateVocalButtonUI() {
+      const btn = document.getElementById("btn-vocal");
+      const lbl = document.getElementById("vocal-label");
+      const ico = document.getElementById("vocal-icon");
+      if (!btn || !lbl) return;
+      if (vocalMode === "mv") {
+        btn.classList.remove("active-state");
+        btn.classList.add("vocal-mv-state");
+        if (ico) ico.textContent = "🎵";
+        lbl.textContent = "人聲 狀態:原聲";
+      } else {
+        btn.classList.remove("vocal-mv-state");
+        btn.classList.add("active-state");
+        if (ico) ico.textContent = "🎤";
+        lbl.textContent = "人聲 狀態:伴奏";
+      }
+    }
+
+    async function toggleVocalMode() {
+      const keepSec = Math.floor(getCurrentPlaybackTime());
+      vocalMode = vocalMode === "ktv" ? "mv" : "ktv";
+      updateVocalButtonUI();
+      if (vocalMode === "mv") {
+        showToast(`🎵 人聲 狀態:原聲（已於 ${formatTime(keepSec)} 無縫切換）`);
+      } else {
+        showToast(`🎤 人聲 狀態:伴奏（已於 ${formatTime(keepSec)} 無縫切換）`);
+      }
+      updateNowPlayingUI();
+      syncHostStateNow();
+      await playSong(currentSong, keepSec);
+      // 原聲/伴唱切換完成後，自動收合面板並進入全螢幕模式
+      collapseAndFullscreen();
+    }
+
+    function formatTime(s) {
+      if (!s || isNaN(s) || s < 0) return "00:00";
+      return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+    }
+
+    function updateProgressBar() {
+      if (isSeeking || isRemoteMode) return;
+      let cur = 0, dur = 0;
+      if (isDirectVideo) {
+        const v = document.getElementById("direct-video");
+        cur = v.currentTime || 0; dur = v.duration || 0;
+      } else if (ytReady && ytPlayer && ytPlayer.getCurrentTime) {
+        cur = ytPlayer.getCurrentTime() || 0; dur = ytPlayer.getDuration() || 0;
+      }
+      document.getElementById("time-current").textContent = formatTime(cur);
+      document.getElementById("time-total").textContent = formatTime(dur);
+      const sl = document.getElementById("seek-slider");
+      if (dur > 0) { sl.max = Math.floor(dur); sl.value = Math.floor(cur); }
+    }
+
+    function onSeekInput(v) {
+      isSeeking = true;
+      document.getElementById("time-current").textContent = formatTime(Number(v));
+    }
+
+    function onSeekCommit(v) {
+      isSeeking = false;
+      const sec = Number(v);
+      if (isDirectVideo) document.getElementById("direct-video").currentTime = sec;
+      else if (ytReady && ytPlayer) ytPlayer.seekTo(sec, true);
+    }
+
+    function updateNowPlayingUI() {
+      if (isRemoteMode) return;
+      const modeStr = vocalMode === "ktv" ? "🎤 伴奏優先" : "🎵 原聲優先";
+      document.getElementById("np-title").textContent = `🎤 [正在播放] ${currentSong.title} - ${currentSong.artist}`;
+      document.getElementById("np-sub").textContent = `目前模式：${modeStr} ｜ 包廂房號：${roomId}（切換版本與原聲/伴奏均自動保留目前秒數）`;
+      document.getElementById("raised-song-name").textContent = `🎤 ${currentSong.title} - ${currentSong.artist}`;
+    }
+
+    async function addSongToQueue(song, insertFront = false) {
+      if (isRemoteMode) {
+        const user = (document.getElementById("guest-name-input").value || "").trim() || "賓客";
+        if (window.fbSendSongRequest) {
+          try {
+            showToast(`⏳ 正在傳送點歌至包廂 ${roomId}...`);
+            await window.fbSendSongRequest(roomId, {
+              id: song.id,
+              title: song.title,
+              artist: song.artist,
+              ktvId: song.ktvId || "",
+              mvId: song.mvId || "",
+              searchKey: song.searchKey || `${song.title} ${song.artist} KTV 伴奏`,
+              insertFront,
+              user
+            });
+            showToast(insertFront ? `⚡ 已傳送插播至電視：${song.title}` : `📱 已傳送點歌至電視：${song.title}`);
+          } catch (err) {
+            alert(`❌ 傳送點歌失敗（${err.message}）！
+請確認電視端已連線至包廂資料庫。`);
+          }
+        }
+        return;
+      }
+
+      if (insertFront) {
+        queue.unshift({ ...song });
+        showToast(`⚡ 已插播：${song.title}`);
+        if (document.getElementById("chk-auto-play-order")?.checked) {
+          ensurePlayerIsPlaying();
+        }
+      } else {
+        const autoPlayOnOrder = document.getElementById("chk-auto-play-order")?.checked;
+        if (autoPlayOnOrder && isBootStandbySong && queue.length === 0) {
+          isBootStandbySong = false;
+          playSong(song, 0);
+          showToast(`▶️ 點歌自動播放：${song.title}`);
+          if (document.getElementById("auto-raise-chk").checked) {
+            raisePanel();
+          }
+          return;
+        }
+        queue.push({ ...song });
+        showToast(`✅ 已點歌：${song.title}`);
+        if (autoPlayOnOrder) {
+          ensurePlayerIsPlaying();
+        }
+      }
+      renderQueue();
+      syncHostStateNow();
+      if (document.getElementById("auto-raise-chk").checked) {
+        raisePanel();
+      }
+    }
+
+    async function playNow(song) {
+      if (isRemoteMode) {
+        if (!remoteControlAllowed) {
+          showToast("🔒 主唱台目前已關閉遠端立即播，改為插播");
+          await addSongToQueue(song, true);
+          return;
+        }
+        const user = (document.getElementById("guest-name-input").value || "").trim() || "賓客";
+        if (window.fbSendSongRequest) {
+          try {
+            showToast(`⏳ 正在傳送立即播至包廂 ${roomId}...`);
+            await window.fbSendSongRequest(roomId, {
+              id: song.id,
+              title: song.title,
+              artist: song.artist,
+              ktvId: song.ktvId || "",
+              mvId: song.mvId || "",
+              searchKey: song.searchKey || `${song.title} ${song.artist} KTV 伴奏`,
+              insertFront: true,
+              playNow: true,
+              user
+            });
+            showToast(`▶ 已在電視立即播放：${song.title}`);
+          } catch (err) {
+            showToast(`❌ 傳送失敗：${err.message}`);
+          }
+        }
+        return;
+      }
+      isBootStandbySong = false;
+      playSong(song, 0);
+      trackSongOrderStat(song);
+      showToast(`▶ 立即播放：${song.title}`);
+      if (document.getElementById("auto-raise-chk").checked) {
+        raisePanel();
+      }
+    }
+
+    function playNowFromQueue(i) {
+      if (i < 0 || i >= queue.length) return;
+      const [song] = queue.splice(i, 1);
+      isBootStandbySong = false;
+      playSong(song, 0);
+      showToast(`▶ 立即播放：${song.title}`);
+    }
+    function removeFromQueue(i) { queue.splice(i, 1); renderQueue(); syncHostStateNow(); showToast("🗑️ 已從已點清單移除"); }
+    function moveQueueTop(i) {
+      if (i <= 0) {
+        if (i === 0) showToast("⚡ 此歌曲已在下一首插歌順位");
+        return;
+      }
+      const [item] = queue.splice(i, 1);
+      queue.unshift(item);
+      renderQueue();
+      syncHostStateNow();
+      showToast(`⚡ 已插歌至下一首：${item.title}`);
+    }
+    function shuffleQueue() {
+      for (let i = queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [queue[i], queue[j]] = [queue[j], queue[i]];
+      }
+      renderQueue();
+      syncHostStateNow();
+      showToast("🔀 已點歌單已洗牌");
+    }
+    function clearQueue() { queue = []; renderQueue(); syncHostStateNow(); showToast("🗑️ 已清空歌單"); }
+
+    function renderQueue() {
+      const c = queue.length;
+      document.getElementById("nav-queue-btn").textContent = `📋 已點(${c})`;
+      const barQueueLbl = document.getElementById("bar-queue-label");
+      if (barQueueLbl) barQueueLbl.textContent = `已點歌曲(${c})`;
+      const rightTitle = document.getElementById("right-drawer-title");
+      if (rightTitle) rightTitle.textContent = `📋 已點歌曲 (${c})`;
+      const rmQueueLbl = document.getElementById("rm-queue-label");
+      if (rmQueueLbl) rmQueueLbl.textContent = `已點(${c})`;
+
+      const listHtml = c === 0
+        ? `<div style="text-align:center; padding:22px 12px; color:var(--text-sub); font-size:13px;">已點歌單目前為空（點「📱 掃碼點歌」或從左側點歌加入）</div>`
+        : queue.map((s, i) => `
+          <div class="song-row">
+            <div class="song-info">
+              <div class="song-title">${i + 1}. ${escapeHtml(s.title)}${s.orderedBy ? ` <span style="font-size:11px; color:var(--accent-cyan);">(${escapeHtml(s.orderedBy)})</span>` : ""}</div>
+              <div class="song-artist">${escapeHtml(s.artist)}</div>
+            </div>
+            ${isRemoteMode ? "" : `
+            <div class="song-actions">
+              <button class="mini-btn nowplay tv-focusable" onclick="playNowFromQueue(${i})">立即播</button>
+              <button class="mini-btn insert tv-focusable" onclick="moveQueueTop(${i})">插歌</button>
+              <button class="mini-btn tv-focusable" onclick="removeFromQueue(${i})">刪除</button>
+            </div>`}
+          </div>`).join("");
+
+      const mainQ = document.getElementById("queue-list");
+      if (mainQ) mainQ.innerHTML = listHtml;
+      const rightQ = document.getElementById("right-queue-list");
+      if (rightQ) rightQ.innerHTML = listHtml;
+      if (activeArtistName && artistSongsCache[activeArtistName]) {
+        const scrollEl = document.getElementById("artist-song-scroll");
+        const prevTop = scrollEl ? scrollEl.scrollTop : 0;
+        renderArtistSongList(activeArtistName, artistSongsCache[activeArtistName], false);
+        const newScrollEl = document.getElementById("artist-song-scroll");
+        if (newScrollEl) newScrollEl.scrollTop = prevTop;
+      }
+    }
+
+    function toggleFavorite(songId) {
+      const song = SONG_CATALOG.find(s => s.id === songId);
+      if (!song) return;
+      const idx = favorites.findIndex(f => f.id === songId);
+      if (idx >= 0) {
+        favorites.splice(idx, 1);
+        showToast(`💔 已移除：${song.title}`);
+      } else {
+        favorites.push(song);
+        showToast(`❤️ 已加入歌本：${song.title}`);
+      }
+      localStorage.setItem("ktv_favorites", JSON.stringify(favorites));
+      renderSongbook();
+      executeSearch(true);
+      renderChart(currentChartCat);
+    }
+
+    async function queueAllFavorites() {
+      if (favorites.length === 0) return showToast("歌本目前為空");
+      for (const s of favorites) {
+        await addSongToQueue(s, false);
+      }
+      showToast(`✅ 已將 ${favorites.length} 首歌加入已點`);
+    }
+
+    function renderSongbook() {
+      const el = document.getElementById("songbook-list");
+      el.innerHTML = favorites.length === 0
+        ? `<div style="text-align:center; padding:22px; color:var(--text-sub); font-size:13px;">尚未收藏歌曲，點擊歌曲右側「🤍」即可加入歌本</div>`
+        : favorites.map(s => createSongRowHTML(s)).join("");
+    }
+
+    function getSongQueueBadgeHTML(s) {
+      if (!s || !s.title) return "";
+      const norm = (str) => String(str || "").trim().toLowerCase();
+      const target = norm(s.title);
+      if (currentSong && !isBootStandbySong && norm(currentSong.title) === target) {
+        return `<span class="song-dup-badge playing">🎤 演唱中</span>`;
+      }
+      const qIdx = queue.findIndex(item => norm(item.title) === target);
+      if (qIdx >= 0) {
+        return `<span class="song-dup-badge">已點 #${qIdx + 1}</span>`;
+      }
+      return "";
+    }
+
+    function createSongRowHTML(s, rankIndex = null) {
+      const isFav = favorites.some(f => f.id === s.id);
+      const safeJson = escapeHtml(JSON.stringify(s));
+      const canPlayNow = !isRemoteMode || remoteControlAllowed;
+      const prefix = rankIndex !== null ? `<span style="color:var(--accent-gold); margin-right:6px;">#${rankIndex + 1}</span>` : "";
+      const dupBadge = getSongQueueBadgeHTML(s);
+      return `
+        <div class="song-row">
+          <div class="song-info">
+            <div class="song-title">${prefix}${escapeHtml(s.title)}${dupBadge}</div>
+            <div class="song-artist">${escapeHtml(s.artist)}</div>
+          </div>
+          <div class="song-actions">
+            <button class="mini-btn order tv-focusable" onclick='addSongToQueue(${safeJson}, false)'>點歌</button>
+            <button class="mini-btn insert tv-focusable" onclick='addSongToQueue(${safeJson}, true)'>插播</button>
+            ${canPlayNow ? `<button class="mini-btn nowplay tv-focusable" onclick='playNow(${safeJson})'>立即播</button>` : ""}
+            ${s.id && s.id.startsWith("s") ? `<button class="mini-btn fav ${isFav ? "saved" : ""} tv-focusable" onclick="toggleFavorite('${s.id}')">${isFav ? "❤️" : "🤍"}</button>` : ""}
+          </div>
+        </div>`;
+    }
+
+    async function fetchRemoteKtvSongs(query, rawQueryMode = false) {
+      const searchQ = rawQueryMode ? query : `${query} KTV 伴奏`;
+      const apiKeyEl = document.getElementById("setting-yt-apikey");
+      const apiKey = apiKeyEl ? apiKeyEl.value.trim() : "";
+      if (apiKey) {
+        try {
+          const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(searchQ)}&key=${encodeURIComponent(apiKey)}`);
+          const data = await res.json();
+          if (data.items) {
+            return data.items.map(it => ({
+              id: "yt_" + it.id.videoId,
+              title: it.snippet.title,
+              artist: it.snippet.channelTitle,
+              ktvId: it.id.videoId,
+              mvId: it.id.videoId
+            }));
+          }
+        } catch (e) {}
+      }
+
+      // 平行向多個節點發起搜尋，大幅縮短等待時間
+      const tasks = PIPED_INSTANCES.map(async (base) => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 2800);
+        try {
+          const res = await fetch(`${base}/search?q=${encodeURIComponent(searchQ)}&filter=videos`, { signal: ctrl.signal });
+          clearTimeout(t);
+          if (!res.ok) throw new Error("HTTP");
+          const data = await res.json();
+          if (data.items && data.items.length > 0) {
+            const mapped = data.items.slice(0, 12).map(it => {
+              const vid = (it.url || "").split("v=")[1] || "";
+              return { id: "yt_" + vid, title: it.title, artist: it.uploaderName || "YouTube", ktvId: vid, mvId: vid };
+            }).filter(x => x.ktvId && !failedVideoIds.has(x.ktvId));
+            if (mapped.length > 0) return mapped;
+          }
+          throw new Error("EMPTY");
+        } catch (e) {
+          clearTimeout(t);
+          throw e;
+        }
+      });
+
+      try {
+        return await Promise.any(tasks);
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function executeSearch(silent = false) {
+      const raw = document.getElementById("search-input").value.trim();
+      const container = document.getElementById("search-results");
+
+      const ytMatch = raw.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch) {
+        const vid = ytMatch[1];
+        const s = { id: "yt_" + vid, title: `YouTube 指定影片 (${vid})`, artist: "自訂網址", ktvId: vid, mvId: vid };
+        container.innerHTML = createSongRowHTML(s);
+        if (!silent) playNow(s);
+        return;
+      }
+
+      const kw = raw.toLowerCase();
+      let results = kw
+        ? SONG_CATALOG.filter(s => s.title.toLowerCase().includes(kw) || s.artist.toLowerCase().includes(kw))
+        : SONG_CATALOG.slice(0, 18);
+
+      if (kw) {
+        const remoteSongs = await fetchRemoteKtvSongs(raw);
+        results = [...results, ...remoteSongs];
+        if (results.length === 0) {
+          results = [{
+            id: "fb_" + Date.now(),
+            title: `${raw}（雲端搜尋伴奏版）`,
+            artist: "雲端搜尋播放",
+            ktvId: "",
+            mvId: "",
+            searchKey: `${raw} KTV 伴奏`
+          }];
+        }
+      }
+
+      container.innerHTML = results.map(s => createSongRowHTML(s)).join("");
+    }
+
+    function quickSearch(kw) {
+      document.getElementById("search-input").value = kw;
+      executeSearch();
+    }
+
+    function buildRemoteKbd() {
+      const keys = ["1","2","3","4","5","6","7","8","9","0","Q","W","E","R","T","Y","U","I","O","P","A","S","D","F","G","H","J","K","L","⌫","Z","X","C","V","B","N","M","空白","搜尋"];
+      document.getElementById("remote-kbd").innerHTML = keys.map(k => {
+        if (k === "⌫") return `<button class="kbd-key tv-focusable" onclick="kbdDel()">⌫</button>`;
+        if (k === "空白") return `<button class="kbd-key wide tv-focusable" onclick="kbdAdd(' ')">空白</button>`;
+        if (k === "搜尋") return `<button class="kbd-key wide tv-focusable" style="background:#0284c7;color:#fff;" onclick="executeSearch()">搜尋</button>`;
+        return `<button class="kbd-key tv-focusable" onclick="kbdAdd('${k}')">${k}</button>`;
+      }).join("");
+    }
+    function kbdAdd(c) { document.getElementById("search-input").value += c; executeSearch(true); }
+    function kbdDel() { const i = document.getElementById("search-input"); i.value = i.value.slice(0, -1); executeSearch(true); }
+    function toggleRemoteKbd() { document.getElementById("remote-kbd").classList.toggle("hidden"); }
+
+    let currentArtistFilter = "all";
+    let activeArtistName = "";
+    const artistSongsCache = {};
+    const artistDiscoveryCursor = {};
+    const ARTIST_DISCOVERY_TEMPLATES = [
+      "{name} 經典情歌 KTV 伴奏",
+      "{name} 必點熱門金曲 KTV",
+      "{name} 動態歌詞 伴唱版",
+      "{name} 合唱 對唱 KTV 伴奏",
+      "{name} 演唱會 Live 現場歌詞",
+      "{name} 懷舊金曲精選 KTV"
+    ];
+
+    function onArtistKeywordFilter() {
+      if (activeArtistName) activeArtistName = "";
+      filterArtists(currentArtistFilter);
+    }
+
+    function clearArtistKeywordFilter() {
+      const inp = document.getElementById("artist-filter-input");
+      if (inp) inp.value = "";
+      activeArtistName = "";
+      filterArtists(currentArtistFilter);
+    }
+
+    function filterArtists(type, btn) {
+      currentArtistFilter = type;
+      activeArtistName = "";
+      const filterBar = document.getElementById("artist-filter-bar");
+      if (filterBar) filterBar.style.display = "flex";
+      if (btn) {
+        document.querySelectorAll("#artist-cat-row .chip-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      const kw = (document.getElementById("artist-filter-input")?.value || "").trim().toLowerCase();
+      let list = type === "all" ? ARTISTS : ARTISTS.filter(a => a.type === type);
+      if (kw) {
+        list = list.filter(a => a.name.toLowerCase().includes(kw));
+      }
+      document.getElementById("artist-container").innerHTML = list.length === 0
+        ? `<div style="text-align:center; padding:24px; color:var(--text-sub); font-size:13px;">找不到符合「${escapeHtml(kw)}」的歌星，可點上方「🔍 搜歌」直接搜尋</div>`
+        : `<div class="artist-grid">${list.map(a =>
+          `<button class="artist-card tv-focusable" onclick="selectArtist('${escapeHtml(a.name)}')"><span class="artist-card-label">${a.type === "band" ? "🎸" : "🎤"} ${escapeHtml(a.name)}</span></button>`
+        ).join("")}</div>`;
+    }
+
+    function renderArtistSongList(name, songs, loadingInitial = false) {
+      const filterBar = document.getElementById("artist-filter-bar");
+      if (filterBar) filterBar.style.display = "none";
+
+      const rowsHtml = songs.map((s, idx) => createSongRowHTML(s, idx)).join("");
+      const statusHtml = loadingInitial
+        ? `<div style="text-align:center; padding:10px; color:var(--accent-cyan); font-size:13px;">⏳ 正在從雲端載入更多「${escapeHtml(name)}」KTV 熱門金曲...</div>`
+        : "";
+      const moreBtnHtml = `
+        <div style="padding: 6px 0 4px;">
+          <button id="btn-artist-discover" class="action-btn cyan tv-focusable" style="width:100%; height:44px; font-size:14px; letter-spacing:0.5px;" onclick="loadMoreArtistSongs('${escapeHtml(name)}')">
+            ✨ 線上搜更多「${escapeHtml(name)}」金曲（雲端即時挖掘）
+          </button>
+        </div>`;
+
+      document.getElementById("artist-container").innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0;">
+          <span style="font-size:15px; font-weight:800; color:var(--accent-cyan); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">🎤 ${escapeHtml(name)} 熱門歌單（${songs.length} 首）</span>
+          <button class="mini-btn order tv-focusable" onclick="filterArtists('${currentArtistFilter}')">↩ 返回歌星列表</button>
+        </div>
+        <div class="scroll-list" id="artist-song-scroll">${rowsHtml}${statusHtml}${moreBtnHtml}</div>`;
+    }
+
+    function mergeUniqueArtistSongs(existing, incoming) {
+      const seenIds = new Set(existing.map(s => s.ktvId).filter(Boolean));
+      const seenTitles = new Set(existing.map(s => s.title.trim().toLowerCase()));
+      const merged = [...existing];
+      for (const it of incoming) {
+        const normTitle = (it.title || "").trim().toLowerCase();
+        if (!normTitle) continue;
+        if (it.ktvId && seenIds.has(it.ktvId)) continue;
+        if (seenTitles.has(normTitle)) continue;
+        if (it.ktvId) seenIds.add(it.ktvId);
+        seenTitles.add(normTitle);
+        merged.push(it);
+      }
+      return merged;
+    }
+
+    async function selectArtist(name) {
+      activeArtistName = name;
+      const localSongs = SONG_CATALOG.filter(s => s.artist.includes(name));
+      if (!artistSongsCache[name] || artistSongsCache[name].length === 0) {
+        artistSongsCache[name] = [...localSongs];
+      }
+
+      if (artistSongsCache[name].length >= 8) {
+        renderArtistSongList(name, artistSongsCache[name], false);
+        return;
+      }
+
+      renderArtistSongList(name, artistSongsCache[name], true);
+
+      // 平行抓取兩組雲端熱門查詢，讓歌星一打開就有豐富歌單
+      const [res1, res2] = await Promise.all([
+        fetchRemoteKtvSongs(`${name} KTV 伴奏`, true),
+        fetchRemoteKtvSongs(`${name} 熱門金曲 KTV`, true)
+      ]);
+      if (activeArtistName !== name) return;
+
+      let combined = mergeUniqueArtistSongs(artistSongsCache[name], [...res1, ...res2]);
+      if (combined.length === 0) {
+        combined = [{
+          id: "art_" + name,
+          title: `${name} 經典金曲串燒 KTV 伴奏`,
+          artist: name,
+          ktvId: "",
+          mvId: "",
+          searchKey: `${name} 熱門 KTV 伴奏`
+        }];
+      }
+      artistSongsCache[name] = combined;
+      renderArtistSongList(name, artistSongsCache[name], false);
+    }
+
+    async function loadMoreArtistSongs(name) {
+      const btn = document.getElementById("btn-artist-discover");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = `⏳ 正在線上挖掘更多「${name}」金曲...`;
+      }
+
+      const cur = artistDiscoveryCursor[name] || 0;
+      artistDiscoveryCursor[name] = cur + 1;
+      const tpl = ARTIST_DISCOVERY_TEMPLATES[cur % ARTIST_DISCOVERY_TEMPLATES.length];
+      const q = tpl.replace("{name}", name);
+
+      const fetched = await fetchRemoteKtvSongs(q, true);
+      if (activeArtistName !== name) return;
+
+      const prevList = artistSongsCache[name] || [];
+      const nextList = mergeUniqueArtistSongs(prevList, fetched);
+      const addedCount = nextList.length - prevList.length;
+      artistSongsCache[name] = nextList;
+
+      const listEl = document.getElementById("artist-song-scroll");
+      const prevScroll = listEl ? listEl.scrollTop : 0;
+      renderArtistSongList(name, nextList, false);
+      const newListEl = document.getElementById("artist-song-scroll");
+      if (newListEl) newListEl.scrollTop = prevScroll;
+
+      if (addedCount > 0) {
+        showToast(`🎉 已為您新增 ${addedCount} 首「${name}」金曲！`);
+      } else {
+        const b2 = document.getElementById("btn-artist-discover");
+        if (b2) b2.textContent = `✨ 線上搜更多「${name}」金曲（再試一組關鍵字）`;
+        showToast("🔍 此組關鍵字已顯示完畢，再按一次挖掘更多曲目");
+      }
+    }
+
+    let currentChartCat = "hot";
+    function renderChart(cat, btn) {
+      currentChartCat = cat;
+      if (btn) {
+        document.querySelectorAll("#chart-cat-row .chip-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      const baseList = SONG_CATALOG.filter(s => s.cat === cat);
+      const extras = chartExtraSongs[cat] || [];
+      const fullList = [...baseList, ...extras];
+
+      const rowsHtml = fullList.map((s, i) => createSongRowHTML(s, i)).join("");
+      const discoverBtnHtml = `
+        <div style="padding: 6px 0 4px;">
+          <button id="btn-chart-discover" class="action-btn cyan tv-focusable" style="width:100%; height:44px; font-size:14px; letter-spacing:0.5px;" onclick="loadMoreChartSongs('${cat}')">
+            ✨ 線上搜更多驚喜金曲（雲端即時挖掘）
+          </button>
+        </div>`;
+
+      document.getElementById("chart-list").innerHTML = rowsHtml + discoverBtnHtml;
+    }
+
+    async function loadMoreChartSongs(cat) {
+      const btn = document.getElementById("btn-chart-discover");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "⏳ 正在線上挖掘更多驚喜金曲...";
+      }
+
+      const queries = CHART_DISCOVERY_QUERIES[cat] || ["熱門 KTV 伴奏金曲"];
+      const idx = chartDiscoveryCursor[cat] % queries.length;
+      chartDiscoveryCursor[cat] += 1;
+      const q = queries[idx];
+
+      const fetched = await fetchRemoteKtvSongs(q, true);
+      const existingIds = new Set([
+        ...SONG_CATALOG.map(s => s.ktvId).filter(Boolean),
+        ...(chartExtraSongs[cat] || []).map(s => s.ktvId).filter(Boolean)
+      ]);
+      const existingTitles = new Set([
+        ...SONG_CATALOG.map(s => s.title),
+        ...(chartExtraSongs[cat] || []).map(s => s.title)
+      ]);
+
+      const added = [];
+      for (const item of fetched) {
+        if (item.ktvId && !existingIds.has(item.ktvId) && !existingTitles.has(item.title)) {
+          existingIds.add(item.ktvId);
+          existingTitles.add(item.title);
+          added.push({ ...item, cat });
+        }
+      }
+
+      if (added.length > 0) {
+        chartExtraSongs[cat] = [...(chartExtraSongs[cat] || []), ...added];
+        const listEl = document.getElementById("chart-list");
+        const prevScroll = listEl ? listEl.scrollTop : 0;
+        renderChart(cat);
+        if (listEl) listEl.scrollTop = prevScroll;
+        showToast(`🎉 已線上挖掘 ${added.length} 首驚喜新歌！`);
+      } else {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "✨ 線上搜更多驚喜金曲（再試一組關鍵字）";
+        }
+        showToast("🔍 暫無更多新結果，請再按一次嘗試其他關鍵字");
+      }
+    }
+
+    /* =========================================================================
+       7. 完整「🔄 換版本」彈窗（全部無縫接軌目前播放秒數 ＋ 操作完自動收合全螢幕）
+       ========================================================================= */
+    async function openVersionModal() {
+      const t = currentSong.title;
+      const a = currentSong.artist;
+      const nowSec = Math.floor(getCurrentPlaybackTime());
+      document.getElementById("version-modal-title").textContent = isRemoteMode
+        ? `🔄 遠端切換版本：${t}`
+        : `🔄 換版本：${t}（目前進度 ${formatTime(nowSec)}，切換後無縫接軌）`;
+
+      const presets = [
+        { icon: "🎤", label: "KTV 伴奏版", desc: "消人聲 / 去原唱伴唱帶", q: `${t} ${a} KTV 伴奏` },
+        { icon: "🎵", label: "官方原聲 MV", desc: "原唱人聲 + 完整音樂錄影帶", q: `${t} ${a} 官方 MV` },
+        { icon: "📝", label: "動態歌詞版", desc: "大字幕滾動歌詞 / 提詞專用", q: `${t} ${a} 動態歌詞` },
+        { icon: "🎹", label: "鋼琴 / 吉他伴奏", desc: "純樂器不插電 / 清唱伴奏", q: `${t} ${a} 鋼琴 伴奏 歌詞` },
+        { icon: "🔥", label: "Live 演唱會版", desc: "現場氣氛 / 巡迴演唱會版本", q: `${t} ${a} Live 現場` },
+        { icon: "🎙️", label: "翻唱 / 升降調版", desc: "男調 / 女調 / Cover 精選", q: `${t} ${a} 翻唱 伴奏` }
+      ];
+
+      document.getElementById("variant-preset-grid").innerHTML = presets.map(p => `
+        <button class="variant-preset-btn tv-focusable" onclick="switchVariantAndLoad('${escapeHtml(p.q)}', '${escapeHtml(p.label)}')">
+          <span class="v-title">${p.icon} ${p.label}</span>
+          <span class="v-desc">${p.desc}</span>
+        </button>
+      `).join("");
+
+      openModal("modal-version");
+      await loadVersionCandidates(`${t} ${a} KTV 伴奏`);
+    }
+
+    function openRemoteVersionModal() {
+      if (!remoteControlAllowed) {
+        showToast("🔒 主唱台目前已關閉遠端控制");
+        return;
+      }
+      openVersionModal();
+    }
+
+    async function loadVersionCandidates(searchQuery) {
+      const listEl = document.getElementById("version-candidates-list");
+      listEl.innerHTML = `<div style="text-align:center; padding:16px; color:var(--accent-cyan); font-size:13px;">⏳ 正在從雲端搜尋「${escapeHtml(searchQuery)}」的可用片源...</div>`;
+
+      const items = await fetchRemoteKtvSongs(searchQuery, true);
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="song-row">
+            <div class="song-info">
+              <div class="song-title">🔍 使用關鍵字搜尋切換：${escapeHtml(searchQuery)}</div>
+              <div class="song-artist">點擊右側按鈕立即切換並保留目前秒數</div>
+            </div>
+            <button class="mini-btn order tv-focusable" onclick="switchVariantAndLoad('${escapeHtml(searchQuery)}', '${escapeHtml(searchQuery)}')">立即切換</button>
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map((it, idx) => `
+        <div class="song-row">
+          <div class="song-info">
+            <div class="song-title">${idx + 1}. ${escapeHtml(it.title)}</div>
+            <div class="song-artist">頻道：${escapeHtml(it.artist)}</div>
+          </div>
+          <button class="mini-btn order tv-focusable" onclick="selectCandidateVersion('${escapeHtml(it.ktvId)}', '${escapeHtml(it.title)}')">播放此版</button>
+        </div>
+      `).join("");
+    }
+
+    async function switchVariantAndLoad(q, label) {
+      if (isRemoteMode) {
+        closeAllModals();
+        await sendRemoteControl("switchVariant", { query: q, label });
+        return;
+      }
+      const keepSec = Math.floor(getCurrentPlaybackTime());
+      showToast(`🔍 正在搜尋 ${label}（將於 ${formatTime(keepSec)} 接軌）...`);
+      const items = await fetchRemoteKtvSongs(q, true);
+      if (items.length > 0 && items[0].ktvId) {
+        currentCandidates = items.map(it => ({ ktvId: it.ktvId, title: it.title, artist: it.artist }));
+        currentCandidateIdx = 0;
+        playSpecificVideoId(items[0].ktvId, `${label}（${items[0].title}）`, keepSec);
+      } else {
+        showToast(`⚠️ 暫未找到「${label}」其他片源`);
+      }
+      // 換版本操作完成後，立即收合面板並進入全螢幕模式
+      collapseAndFullscreen();
+    }
+
+    async function searchCustomVariant() {
+      const kw = document.getElementById("custom-variant-input").value.trim();
+      if (!kw) return;
+      await loadVersionCandidates(`${currentSong.title} ${currentSong.artist} ${kw}`);
+    }
+
+    async function selectCandidateVersion(vid, title) {
+      if (isRemoteMode) {
+        closeAllModals();
+        await sendRemoteControl("switchVariant", { videoId: vid, label: title });
+        return;
+      }
+      const keepSec = Math.floor(getCurrentPlaybackTime());
+      playSpecificVideoId(vid, title, keepSec);
+      // 選定版本操作完成後，立即收合面板並進入全螢幕模式
+      collapseAndFullscreen();
+    }
+
+    /* =========================================================================
+       7B. 靜默使用統計 (Count) 與隱藏管理員入口 (連點 Count 7 次進入 Power User 權限)
+       ========================================================================= */
+    let secretTapCount = 0;
+    let secretTapTimer = null;
+    let currentVisitorIp = "";
+    let cachedAnalyticsData = null;
+    let currentAdminSubTab = "logs";
+
+    function getOrCreateDeviceId() {
+      let devId = localStorage.getItem("cktv_device_id");
+      if (!devId) {
+        devId = "dev_" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+        localStorage.setItem("cktv_device_id", devId);
+      }
+      return devId;
+    }
+
+    function detectPlatformLabel() {
+      const ua = navigator.userAgent || "";
+      if (/Android/i.test(ua)) {
+        if (/TV|BRAVIA|AFT|MiBOX|ADT|GoogleTV/i.test(ua) || (!("ontouchstart" in window) && window.innerWidth >= 960)) {
+          return "Android TV / 電視盒";
+        }
+        return "Android 手機 / APK";
+      }
+      if (/iPhone|iPad|iPod/i.test(ua)) return "iPhone / iPad (iOS)";
+      if (/Windows|Macintosh|Linux/i.test(ua)) return "桌面瀏覽器 (PC/Mac)";
+      return "行動裝置網頁";
+    }
+
+    function formatTaiwanTimestamp(ts) {
+      const d = new Date(ts);
+      const pad = n => String(n).padStart(2, "0");
+      const yyyy = d.getFullYear();
+      const mm = pad(d.getMonth() + 1);
+      const dd = pad(d.getDate());
+      const hh = pad(d.getHours());
+      const mi = pad(d.getMinutes());
+      const ss = pad(d.getSeconds());
+      return {
+        dateStr: `${yyyy}/${mm}/${dd}`,
+        shortDate: `${mm}/${dd}`,
+        timeStr: `${hh}:${mi}:${ss}`,
+        fullDateTime: `${yyyy}/${mm}/${dd} ${hh}:${mi}:${ss}`
+      };
+    }
+
+    async function fetchVisitorGeoInfo() {
+      const endpoints = [
+        async () => {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3200);
+          const r = await fetch("https://ipwho.is/", { signal: ctrl.signal });
+          clearTimeout(t);
+          const j = await r.json();
+          if (j && j.ip) {
+            const loc = [j.country, j.city].filter(Boolean).join(" · ");
+            const isp = (j.connection && j.connection.isp) ? j.connection.isp : "";
+            return { ip: j.ip, location: loc || "未知地區", isp };
+          }
+          throw new Error("FAIL");
+        },
+        async () => {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3200);
+          const r = await fetch("https://ipapi.co/json/", { signal: ctrl.signal });
+          clearTimeout(t);
+          const j = await r.json();
+          if (j && j.ip) {
+            const loc = [j.country_name, j.city].filter(Boolean).join(" · ");
+            return { ip: j.ip, location: loc || "未知地區", isp: j.org || "" };
+          }
+          throw new Error("FAIL");
+        },
+        async () => {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 2800);
+          const r = await fetch("https://api.ipify.org?format=json", { signal: ctrl.signal });
+          clearTimeout(t);
+          const j = await r.json();
+          if (j && j.ip) return { ip: j.ip, location: "未知地區", isp: "" };
+          throw new Error("FAIL");
+        }
+      ];
+      for (const fn of endpoints) {
+        try {
+          return await fn();
+        } catch (e) {}
+      }
+      return { ip: "未知 IP", location: "離線/未知地區", isp: "" };
+    }
+
+    function getLocalAnalyticsFallback() {
+      try {
+        return JSON.parse(localStorage.getItem("cktv_local_analytics") || '{"logs":{},"songStats":{}}');
+      } catch (e) {
+        return { logs: {}, songStats: {} };
+      }
+    }
+
+    function saveLocalAnalyticsFallback(data) {
+      try {
+        localStorage.setItem("cktv_local_analytics", JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    function updateSettingsCountBadge(total) {
+      const el = document.getElementById("settings-usage-count");
+      if (el) el.textContent = String(total);
+    }
+
+    window.recordAppLaunchTelemetry = async function () {
+      if (window._telemetryRecorded) return;
+      window._telemetryRecorded = true;
+
+      const ts = Date.now();
+      const fmt = formatTaiwanTimestamp(ts);
+      const geo = await fetchVisitorGeoInfo();
+      currentVisitorIp = geo.ip || "未知 IP";
+
+      const entry = {
+        ts,
+        dateStr: fmt.dateStr,
+        timeStr: fmt.timeStr,
+        fullDateTime: fmt.fullDateTime,
+        ip: currentVisitorIp,
+        location: geo.location || "未知地區",
+        isp: geo.isp || "",
+        platform: detectPlatformLabel(),
+        role: isRemoteMode ? "📱 手機掃碼遙控" : "📺 主唱台",
+        roomId: roomId || "-",
+        deviceId: getOrCreateDeviceId()
+      };
+
+      // 先存本地備援
+      const localData = getLocalAnalyticsFallback();
+      const localKey = "loc_" + ts;
+      localData.logs[localKey] = entry;
+      saveLocalAnalyticsFallback(localData);
+
+      // 寫入雲端 Firebase
+      if (window.fbRecordUsageEvent) {
+        await window.fbRecordUsageEvent(entry);
+      }
+
+      // 更新設定頁面裡低調的 Count 數字
+      const cloud = window.fbFetchAnalyticsData ? await window.fbFetchAnalyticsData() : null;
+      cachedAnalyticsData = cloud || localData;
+      const logCount = Object.keys((cachedAnalyticsData && cachedAnalyticsData.logs) || {}).length;
+      updateSettingsCountBadge(logCount);
+    };
+
+    function trackSongOrderStat(song) {
+      if (!song || !song.title) return;
+      const key = `${song.title}_${song.artist || ""}`;
+      const localData = getLocalAnalyticsFallback();
+      if (!localData.songStats) localData.songStats = {};
+      localData.songStats[key] = {
+        title: song.title,
+        artist: song.artist || "",
+        count: ((localData.songStats[key] && localData.songStats[key].count) || 0) + 1,
+        lastPlayed: Date.now()
+      };
+      saveLocalAnalyticsFallback(localData);
+      if (window.fbIncrementSongStat) {
+        window.fbIncrementSongStat(key, song.title, song.artist || "");
+      }
+    }
+
+    function handleSecretCountTap() {
+      secretTapCount += 1;
+      clearTimeout(secretTapTimer);
+      secretTapTimer = setTimeout(() => {
+        secretTapCount = 0;
+      }, 2800);
+
+      if (secretTapCount >= 7) {
+        secretTapCount = 0;
+        clearTimeout(secretTapTimer);
+        openAdminConsole();
+      }
+    }
+
+    function getExcludedIps() {
+      try {
+        return new Set(JSON.parse(localStorage.getItem("cktv_excluded_ips") || "[]"));
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function saveExcludedIps(setObj) {
+      localStorage.setItem("cktv_excluded_ips", JSON.stringify(Array.from(setObj)));
+    }
+
+    function toggleExcludeIp(ip) {
+      if (!ip || ip === "未知 IP") return;
+      const s = getExcludedIps();
+      if (s.has(ip)) {
+        s.delete(ip);
+        showToast(`✅ 已恢復計入 IP：${ip}`);
+      } else {
+        s.add(ip);
+        showToast(`🚫 已將 ${ip} 設為開發者排除`);
+      }
+      saveExcludedIps(s);
+      renderAdminDashboard();
+    }
+
+    function toggleExcludeCurrentIp() {
+      if (!currentVisitorIp || currentVisitorIp === "未知 IP") {
+        showToast("⚠️ 尚未取得本機公網 IP");
+        return;
+      }
+      toggleExcludeIp(currentVisitorIp);
+    }
+
+    async function openAdminConsole() {
+      openModal("modal-admin");
+      await refreshAdminAnalytics();
+    }
+
+    async function refreshAdminAnalytics() {
+      const myIpEl = document.getElementById("admin-my-ip");
+      if (myIpEl) myIpEl.textContent = currentVisitorIp || "偵測中...";
+      const cloud = window.fbFetchAnalyticsData ? await window.fbFetchAnalyticsData() : null;
+      cachedAnalyticsData = cloud || getLocalAnalyticsFallback();
+      const logCount = Object.keys((cachedAnalyticsData && cachedAnalyticsData.logs) || {}).length;
+      updateSettingsCountBadge(logCount);
+      renderAdminDashboard();
+    }
+
+    function switchAdminSubTab(tab, btn) {
+      currentAdminSubTab = tab;
+      if (btn) {
+        document.querySelectorAll("#admin-tab-row .chip-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      ["logs", "ips", "songs", "tools"].forEach(t => {
+        const el = document.getElementById(`admin-pane-${t}`);
+        if (el) el.style.display = (t === tab) ? "flex" : "none";
+      });
+    }
+
+    function renderAdminDashboard() {
+      const data = cachedAnalyticsData || getLocalAnalyticsFallback();
+      const rawLogsObj = data.logs || {};
+      const allLogs = Object.values(rawLogsObj).sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+      const excludedSet = getExcludedIps();
+      const filterSelf = document.getElementById("admin-exclude-self-chk")?.checked;
+
+      // 更新本機 IP 按鈕狀態
+      const myIpBtn = document.getElementById("admin-toggle-my-ip-btn");
+      if (myIpBtn && currentVisitorIp) {
+        const isSelfExcluded = excludedSet.has(currentVisitorIp);
+        myIpBtn.textContent = isSelfExcluded ? "✅ 已排除本機 IP（點擊恢復）" : "🚫 排除此本機 IP";
+      }
+
+      const filteredLogs = filterSelf
+        ? allLogs.filter(l => !l.ip || !excludedSet.has(l.ip))
+        : allLogs;
+
+      // 依 IP 與裝置聚合統計
+      const ipMap = new Map();
+      const devSet = new Set();
+      let todayCount = 0;
+      const todayStr = formatTaiwanTimestamp(Date.now()).dateStr;
+
+      for (const l of filteredLogs) {
+        const ip = l.ip || "未知 IP";
+        if (l.deviceId) devSet.add(l.deviceId);
+        if (l.dateStr === todayStr) todayCount++;
+        if (!ipMap.has(ip)) {
+          ipMap.set(ip, {
+            ip,
+            count: 0,
+            location: l.location || "未知地區",
+            isp: l.isp || "",
+            platforms: new Set(),
+            roles: new Set(),
+            firstTs: Number(l.ts) || 0,
+            lastTs: Number(l.ts) || 0,
+            firstStr: l.fullDateTime || l.dateStr || "",
+            lastStr: l.fullDateTime || l.dateStr || ""
+          });
+        }
+        const rec = ipMap.get(ip);
+        rec.count += 1;
+        if (l.platform) rec.platforms.add(l.platform);
+        if (l.role) rec.roles.add(l.role);
+        const t = Number(l.ts) || 0;
+        if (t > 0 && (rec.firstTs === 0 || t < rec.firstTs)) {
+          rec.firstTs = t;
+          rec.firstStr = l.fullDateTime || l.dateStr || "";
+        }
+        if (t >= rec.lastTs) {
+          rec.lastTs = t;
+          rec.lastStr = l.fullDateTime || l.dateStr || "";
+        }
+      }
+
+      const ipList = Array.from(ipMap.values()).sort((a, b) => b.count - a.count || b.lastTs - a.lastTs);
+      const uniqueIpCount = ipList.length;
+      const repeatFans = ipList.filter(x => x.count >= 2).length;
+      const loyaltyRate = uniqueIpCount > 0 ? Math.round((repeatFans / uniqueIpCount) * 100) : 0;
+
+      const songStatsArr = Object.values(data.songStats || {}).sort((a, b) => (Number(b.count) || 0) - (Number(a.count) || 0));
+      const totalSongPlays = songStatsArr.reduce((acc, s) => acc + (Number(s.count) || 0), 0);
+
+      // 更新 4 張 KPI 卡片
+      document.getElementById("kpi-total-count").textContent = filteredLogs.length;
+      document.getElementById("kpi-total-sub").textContent = filterSelf
+        ? `原始總紀錄：${allLogs.length} 筆`
+        : "顯示全部紀錄（含測試）";
+      document.getElementById("kpi-unique-ips").textContent = uniqueIpCount;
+      document.getElementById("kpi-unique-devs").textContent = `獨立裝置：${devSet.size || uniqueIpCount} 台`;
+      document.getElementById("kpi-loyalty-rate").textContent = `${loyaltyRate}%`;
+      document.getElementById("kpi-loyalty-sub").textContent = `回訪 ≥2 次：${repeatFans} 位常客`;
+      document.getElementById("kpi-song-plays").textContent = totalSongPlays;
+      document.getElementById("kpi-today-count").textContent = `今日啟動：${todayCount} 次`;
+
+      // 子分頁 1：逐筆使用明細（幾月幾號幾點幾分 一筆一筆）
+      const logsEl = document.getElementById("admin-pane-logs");
+      if (logsEl) {
+        logsEl.innerHTML = filteredLogs.length === 0
+          ? `<div style="text-align:center; padding:24px; color:#94a3b8; font-size:13px;">目前尚無符合條件的使用紀錄</div>`
+          : filteredLogs.map((l, idx) => {
+            const ipInfo = ipMap.get(l.ip || "未知 IP");
+            const visitCnt = ipInfo ? ipInfo.count : 1;
+            const isSelf = l.ip && excludedSet.has(l.ip);
+            const roleBadge = (l.role || "").includes("遙控")
+              ? `<span class="admin-badge remote">${escapeHtml(l.role)}</span>`
+              : `<span class="admin-badge host">${escapeHtml(l.role || "📺 主唱台")}</span>`;
+            const fanBadge = isSelf
+              ? `<span class="admin-badge self">開發者本機</span>`
+              : (visitCnt >= 3 ? `<span class="admin-badge fan">⭐ 鐵粉 (${visitCnt}次)</span>` : "");
+            return `
+              <div class="admin-log-row">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                  <span style="font-weight:800; color:#f8fafc;">#${filteredLogs.length - idx} ｜ 📅 ${escapeHtml(l.fullDateTime || l.dateStr || "")}</span>
+                  <div style="display:flex; gap:4px; align-items:center;">${roleBadge}${fanBadge}</div>
+                </div>
+                <div style="color:#cbd5e1; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+                  <span>🌐 IP：<strong style="color:var(--accent-cyan);">${escapeHtml(l.ip || "未知")}</strong>（${escapeHtml(l.location || "未知地區")}${l.isp ? " / " + escapeHtml(l.isp) : ""}）</span>
+                  <span style="color:#94a3b8;">${escapeHtml(l.platform || "")} ｜ 房號 ${escapeHtml(l.roomId || "-")}</span>
+                </div>
+              </div>`;
+          }).join("");
+      }
+
+      // 子分頁 2：IP 來源與鐵粉分析
+      const ipsEl = document.getElementById("admin-pane-ips");
+      if (ipsEl) {
+        ipsEl.innerHTML = ipList.length === 0
+          ? `<div style="text-align:center; padding:24px; color:#94a3b8; font-size:13px;">尚無來源 IP 分析資料</div>`
+          : ipList.map((item, idx) => {
+            const isEx = excludedSet.has(item.ip);
+            const tag = isEx
+              ? `<span class="admin-badge self">已排除測試 IP</span>`
+              : (item.count >= 3
+                ? `<span class="admin-badge fan">🔥 忠實鐵粉常客</span>`
+                : (item.count === 2 ? `<span class="admin-badge host">👍 回訪用戶</span>` : ""));
+            return `
+              <div class="admin-log-row">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                  <span style="font-weight:900; color:var(--accent-cyan); font-size:13px;">#${idx + 1} ${escapeHtml(item.ip)} ${tag}</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="font-weight:900; color:#fbbf24;">累計 ${item.count} 次</span>
+                    <button class="mini-btn" style="height:24px; font-size:11px; padding:0 6px;" onclick="toggleExcludeIp('${escapeHtml(item.ip)}')">${isEx ? "恢復納入" : "排除此IP"}</button>
+                  </div>
+                </div>
+                <div style="color:#cbd5e1;">📍 ${escapeHtml(item.location)}${item.isp ? " ｜ 🏢 " + escapeHtml(item.isp) : ""}</div>
+                <div style="color:#94a3b8; font-size:11px;">📱 裝置：${escapeHtml(Array.from(item.platforms).join("、"))} ｜ 首次：${escapeHtml(item.firstStr)} ｜ 最近：${escapeHtml(item.lastStr)}</div>
+              </div>`;
+          }).join("");
+      }
+
+      // 子分頁 3：熱門點唱排行
+      const songsEl = document.getElementById("admin-pane-songs");
+      if (songsEl) {
+        songsEl.innerHTML = songStatsArr.length === 0
+          ? `<div style="text-align:center; padding:24px; color:#94a3b8; font-size:13px;">尚無點唱熱度排行資料（有人點歌後會自動累計）</div>`
+          : songStatsArr.slice(0, 25).map((s, idx) => `
+            <div class="admin-log-row" style="flex-direction:row; align-items:center; justify-content:space-between;">
+              <div>
+                <span style="font-weight:900; color:#fbbf24; margin-right:6px;">#${idx + 1}</span>
+                <strong style="color:#f8fafc;">${escapeHtml(s.title)}</strong>
+                <span style="color:#94a3b8; margin-left:6px;">- ${escapeHtml(s.artist || "")}</span>
+              </div>
+              <span class="admin-badge host" style="font-size:12px;">🎤 點唱 ${s.count} 次</span>
+            </div>`).join("");
+      }
+    }
+
+    function exportAdminCsv() {
+      const data = cachedAnalyticsData || getLocalAnalyticsFallback();
+      const allLogs = Object.values(data.logs || {}).sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
+      const excludedSet = getExcludedIps();
+      const rows = [["日期", "時間", "端點角色", "房號", "來源IP", "地區", "電信商ISP", "裝置平台", "是否開發者IP"]];
+      for (const l of allLogs) {
+        rows.push([
+          l.dateStr || "",
+          l.timeStr || "",
+          l.role || "",
+          l.roomId || "",
+          l.ip || "",
+          l.location || "",
+          l.isp || "",
+          l.platform || "",
+          (l.ip && excludedSet.has(l.ip)) ? "是" : "否"
+        ]);
+      }
+      const csvContent = "﻿" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `CloudKTV_Analytics_${formatTaiwanTimestamp(Date.now()).dateStr.replace(/\//g, "")}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("📤 已匯出完整使用紀錄 CSV");
+    }
+
+    async function purgeExcludedIpLogs() {
+      const excludedSet = getExcludedIps();
+      if (excludedSet.size === 0) {
+        showToast("⚠️ 尚未標記任何排除的測試 IP");
+        return;
+      }
+      let localDel = 0;
+      const localData = getLocalAnalyticsFallback();
+      for (const [k, v] of Object.entries(localData.logs || {})) {
+        if (v && v.ip && excludedSet.has(v.ip)) {
+          delete localData.logs[k];
+          localDel++;
+        }
+      }
+      saveLocalAnalyticsFallback(localData);
+      const cloudDel = window.fbDeleteLogsByIps ? await window.fbDeleteLogsByIps(excludedSet) : 0;
+      showToast(`🧹 已清理 ${Math.max(localDel, cloudDel)} 筆測試紀錄`);
+      await refreshAdminAnalytics();
+    }
+
+    const DANMAKU_STYLES = [
+      { color: "#ffffff", border: "rgba(0, 229, 255, 0.65)", glow: "rgba(0, 229, 255, 0.85)" },
+      { color: "#fef08a", border: "rgba(251, 191, 36, 0.72)", glow: "rgba(245, 158, 11, 0.85)" },
+      { color: "#fbcfe8", border: "rgba(236, 72, 153, 0.72)", glow: "rgba(236, 72, 153, 0.85)" },
+      { color: "#bbf7d0", border: "rgba(74, 222, 128, 0.68)", glow: "rgba(34, 197, 94, 0.85)" }
+    ];
+
+    window.spawnDanmakuLocal = function (text) {
+      if (!text) return;
+      const st = DANMAKU_STYLES[Math.floor(Math.random() * DANMAKU_STYLES.length)];
+      const el = document.createElement("div");
+      el.className = "danmaku-item";
+      el.textContent = text;
+      // 限制在畫面上半部 11%~45% 區域飄過，絕不遮擋底部 KTV 歌詞字幕
+      el.style.top = `${11 + Math.floor(Math.random() * 34)}%`;
+      el.style.color = st.color;
+      el.style.borderColor = st.border;
+      el.style.textShadow = `0 2px 6px rgba(0, 0, 0, 0.96), 0 0 14px ${st.glow}`;
+      document.getElementById("danmaku-layer").appendChild(el);
+      setTimeout(() => el.remove(), 9000);
+    };
+
+    function playKtvSfx(type) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        if (type === "applause") {
+          for (let i = 0; i < 14; i++) {
+            const t = now + i * 0.085 + Math.random() * 0.03;
+            const bufSize = Math.floor(ctx.sampleRate * 0.07);
+            const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let j = 0; j < bufSize; j++) {
+              data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (bufSize * 0.35));
+            }
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = ctx.createBiquadFilter();
+            filter.type = "bandpass";
+            filter.frequency.value = 1100 + Math.random() * 600;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.28, t);
+            gain.gain.exponentialRampToValueAtTime(0.01, t + 0.07);
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            src.start(t);
+          }
+          sendDanmaku("👏👏👏 熱烈掌聲鼓勵鼓勵！");
+        } else if (type === "cheer") {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+            gain.gain.setValueAtTime(0.22, now + idx * 0.11);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.11 + 0.26);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.11);
+            osc.stop(now + idx * 0.11 + 0.27);
+          });
+          sendDanmaku("🎺✨ 太神啦！全場歡呼！");
+        } else if (type === "drum") {
+          const seq = [
+            { f: 140, t: 0, d: 0.14, type: "sine" },
+            { f: 140, t: 0.16, d: 0.14, type: "sine" },
+            { f: 587.33, t: 0.34, d: 0.35, type: "square" }
+          ];
+          seq.forEach(item => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = item.type;
+            osc.frequency.setValueAtTime(item.f, now + item.t);
+            gain.gain.setValueAtTime(0.2, now + item.t);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + item.t + item.d);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + item.t);
+            osc.stop(now + item.t + item.d + 0.02);
+          });
+          sendDanmaku("🥁😆 咚咚鏘！綜藝效果滿點！");
+        }
+      } catch (e) {}
+    }
+
+    function sendDanmaku(text) {
+      if (!text) return;
+      if (!isRemoteMode) {
+        window.spawnDanmakuLocal(text);
+      } else {
+        showToast("💬 彈幕已發送至電視主唱台");
+      }
+      if (window.fbSendDanmaku) {
+        window.fbSendDanmaku(roomId, text);
+      }
+      closeAllModals();
+    }
+    function sendCustomDanmaku() {
+      const inp = document.getElementById("danmaku-input");
+      if (inp.value.trim()) { sendDanmaku(inp.value.trim()); inp.value = ""; }
+    }
+
+    function switchTab(tab) {
+      if (isFullscreen) exitFullscreen();
+      if (isPanelRaised && !isRemoteMode) lowerPanel();
+      document.querySelectorAll(".nav-btn[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `pane-${tab}`));
+      resetAutoCollapseTimer();
+    }
+
+    function handleReturn() {
+      if (isAnyModalOpen()) { closeAllModals(); return; }
+      if (isRightQueueOpen()) { closeRightQueueDrawer(); return; }
+      if (isFullscreen) { exitFullscreen(); return; }
+      if (isPanelRaised) { lowerPanel(); return; }
+      raisePanel();
+    }
+
+    window.handleAndroidBack = function () {
+      if (isAnyModalOpen() || isRightQueueOpen() || isFullscreen || isPanelRaised) {
+        handleReturn();
+        return true;
+      }
+      return false;
+    };
+
+    function openModal(id) {
+      closeAllModals();
+      clearTimeout(autoCollapseTimer);
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.add("open");
+        if (isFullscreen) { document.body.classList.add("toolbar-visible"); clearTimeout(hideBarTimer); }
+        setTimeout(() => { const f = m.querySelector(".tv-focusable"); if (f) setTVFocus(f); }, 40);
+      }
+    }
+    function closeAllModals() {
+      document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("open"));
+      if (isFullscreen) revealBottomBar();
+      resetAutoCollapseTimer();
+    }
+    function isAnyModalOpen() { return !!document.querySelector(".modal-backdrop.open"); }
+
+    function toggleTheme() {
+      document.body.classList.toggle("light-theme");
+      localStorage.setItem("ktv_theme", document.body.classList.contains("light-theme") ? "light" : "dark");
+    }
+    function toggleChk(id, e) {
+      if (e.target.tagName !== "INPUT") {
+        const c = document.getElementById(id);
+        c.checked = !c.checked;
+        onSettingSwitchChange();
+      }
+    }
+    function onSettingSwitchChange() {
+      saveSettings();
+      updateFloatingQrVisibility();
+      resetAutoCollapseTimer();
+      syncHostStateNow();
+    }
+    function saveSettings() {
+      localStorage.setItem("ktv_cfg", JSON.stringify({
+        engine: document.getElementById("setting-engine").value,
+        apiKey: document.getElementById("setting-yt-apikey").value,
+        autoRelay: document.getElementById("auto-relay-chk").checked,
+        autoRaise: document.getElementById("auto-raise-chk").checked,
+        floatingQr: document.getElementById("chk-floating-qr").checked,
+        autoPlayOrder: document.getElementById("chk-auto-play-order").checked,
+        autoCollapse: document.getElementById("chk-auto-collapse").checked,
+        allowRemoteCtrl: document.getElementById("chk-allow-remote-ctrl").checked
+      }));
+    }
+    function loadSettings() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem("ktv_cfg") || "{}");
+        if (cfg.engine) document.getElementById("setting-engine").value = cfg.engine;
+        if (cfg.apiKey) document.getElementById("setting-yt-apikey").value = cfg.apiKey;
+        if (typeof cfg.autoRelay === "boolean") document.getElementById("auto-relay-chk").checked = cfg.autoRelay;
+        if (typeof cfg.autoRaise === "boolean") document.getElementById("auto-raise-chk").checked = cfg.autoRaise;
+        if (typeof cfg.floatingQr === "boolean") document.getElementById("chk-floating-qr").checked = cfg.floatingQr;
+        if (typeof cfg.autoPlayOrder === "boolean") document.getElementById("chk-auto-play-order").checked = cfg.autoPlayOrder;
+        if (typeof cfg.autoCollapse === "boolean") document.getElementById("chk-auto-collapse").checked = cfg.autoCollapse;
+        if (typeof cfg.allowRemoteCtrl === "boolean") document.getElementById("chk-allow-remote-ctrl").checked = cfg.allowRemoteCtrl;
+        if (localStorage.getItem("ktv_theme") === "light") document.body.classList.add("light-theme");
+      } catch (e) {}
+      updateFloatingQrVisibility();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(t._t);
+      t._t = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    /* =========================================================================
+       8. 電視遙控器五向鍵空間導航
+       ========================================================================= */
+    let focusedEl = null;
+
+    function getFocusables() {
+      const scope = document.querySelector(".modal-backdrop.open") || document;
+      return Array.from(scope.querySelectorAll(".tv-focusable")).filter(el => {
+        if (el.offsetParent === null && getComputedStyle(el).position !== "fixed") return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+    }
+
+    function setTVFocus(el) {
+      if (!el) return;
+      if (focusedEl) focusedEl.classList.remove("tv-focused");
+      focusedEl = el;
+      el.classList.add("tv-focused");
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    }
+
+    function moveFocus(dir) {
+      const list = getFocusables();
+      if (!list.length) return;
+      if (!focusedEl || !list.includes(focusedEl)) { setTVFocus(list[0]); return; }
+
+      const cr = focusedEl.getBoundingClientRect();
+      const cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+      let best = null, bestScore = Infinity;
+
+      for (const el of list) {
+        if (el === focusedEl) continue;
+        const r = el.getBoundingClientRect();
+        const dx = (r.left + r.width / 2) - cx;
+        const dy = (r.top + r.height / 2) - cy;
+        let ok = false, p = 0, s = 0;
+
+        if (dir === "ArrowRight" && dx > 6) { ok = true; p = dx; s = Math.abs(dy); }
+        else if (dir === "ArrowLeft" && dx < -6) { ok = true; p = -dx; s = Math.abs(dy); }
+        else if (dir === "ArrowDown" && dy > 6) { ok = true; p = dy; s = Math.abs(dx); }
+        else if (dir === "ArrowUp" && dy < -6) { ok = true; p = -dy; s = Math.abs(dx); }
+
+        if (!ok) continue;
+        const score = p + s * 2.3;
+        if (score < bestScore) { bestScore = score; best = el; }
+      }
+      if (best) setTVFocus(best);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName : "";
+      const typing = (tag === "INPUT" && document.activeElement.type === "text") || tag === "TEXTAREA";
+
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "f" || e.key === "F")) {
+        e.preventDefault();
+        toggleFullscreen();
+        return;
+      }
+
+      if (e.key === "Escape" || (e.key === "Backspace" && !typing)) {
+        if (isAnyModalOpen() || isFullscreen || isPanelRaised) {
+          e.preventDefault();
+          handleReturn();
+        }
+        return;
+      }
+
+      if (isFullscreen && !document.body.classList.contains("toolbar-visible")) {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter"].includes(e.key)) {
+          e.preventDefault();
+          revealBottomBar();
+          setTVFocus(document.getElementById("btn-play"));
+          return;
+        }
+      }
+
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        if (typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) return;
+        e.preventDefault();
+        if (isFullscreen) revealBottomBar();
+        moveFocus(e.key);
+        return;
+      }
+
+      if (e.key === "Enter" && !typing && focusedEl && document.activeElement !== focusedEl) {
+        e.preventDefault();
+        focusedEl.click();
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadSettings();
+      updateVocalButtonUI();
+      buildRemoteKbd();
+      executeSearch(true);
+      filterArtists("all");
+      renderChart("hot");
+      renderSongbook();
+      renderQueue();
+      refreshQrCode();
+      resetAutoCollapseTimer();
+      if (window.fbModuleReady && window.initRoomSyncAfterModule) {
+        window.initRoomSyncAfterModule();
+      }
+    });
+  </script>
+</body>
+</html>
